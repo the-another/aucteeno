@@ -144,4 +144,18 @@ class Search_Render_Test extends TestCase {
 		$this->assertStringContainsString( 'data-items-page-url="https://example.com/item-search/"', $html );
 		$this->assertStringContainsString( 'data-auctions-page-url="https://example.com/item-search/"', $html );
 	}
+
+	public function test_analytics_flag_is_off_by_default(): void {
+		$html = $this->run_render( array( 'defaultType' => 'items' ) );
+
+		$this->assertStringNotContainsString( 'data-analytics', $html );
+	}
+
+	public function test_analytics_flag_emitted_when_the_filter_enables_it(): void {
+		\Brain\Monkey\Filters\expectApplied( 'aucteeno_analytics_events_enabled' )->andReturn( true );
+
+		$html = $this->run_render( array( 'defaultType' => 'items' ) );
+
+		$this->assertStringContainsString( 'data-analytics="1"', $html );
+	}
 }

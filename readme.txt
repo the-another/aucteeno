@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.9.0
+Stable tag: 1.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,16 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.10.0 - 2026-12-16 =
+* Version bump
+
+= 1.10.0 - 2026-12-16 =
+* Add: `aucteeno_analytics_events_enabled` filter (default `false`). Nothing below happens unless a site plugin turns it on; with it off, every block renders exactly as in 1.9.0
+* Add: with analytics on, the `aucteeno/product-cta` bidding form carries the listing's identity as `data-` attributes, and a new view script sends a GA4 `outbound_click` event on submit with `link_url` and `link_domain` taken from the form itself, plus `link_kind`, `auction_title` and any ids supplied through the new `aucteeno_product_cta_tracking_data` filter
+* Add: with analytics on, the search block sends GA4's recommended `search` event (`search_term`, `search_type`) right before navigating to the results page
+* Add: `Product_Cta_Renderer` accepts `form['attrs']` under the same safe-attribute rules as button attrs; the names it already writes (`class`, `action`, `method`, `target`, `rel`) cannot be overridden
+* Chore: both scripts send only where a `gtag` function exists, never block or delay the submit, and swallow a throwing `gtag`
 
 = 1.9.0 - 2026-08-24 =
 * Add: `aucteeno_field_countdown_override` filter on the countdown block — a consuming plugin returns a value plus the window it covers (`value`, `from`, `until`, and optionally `state` and `label`), and the block shows that value instead of a remaining-time countdown for exactly that period; the contract is a window rather than a bare string because the block re-renders from its data attributes every second, so a filter that only replaced the server output would be correct for one frame and then clobbered by the first tick
