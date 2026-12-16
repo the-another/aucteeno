@@ -86,6 +86,24 @@ function parseIntOrDefault( value, fallback ) {
 	return Number.isNaN( parsed ) ? fallback : parsed;
 }
 
+// Reports a submitted search to GA4 as the recommended `search` event. Sent as
+// a beacon because the page navigates away right after. Does nothing without
+// gtag (no GA tag, or analytics not consented), and never throws.
+function trackSearch( q, type ) {
+	if ( typeof window.gtag !== 'function' ) {
+		return;
+	}
+	try {
+		window.gtag( 'event', 'search', {
+			search_term: q,
+			search_type: type,
+			transport_type: 'beacon',
+		} );
+	} catch {
+		// Analytics must never break search.
+	}
+}
+
 class SearchBlock {
 	constructor( root ) {
 		this.root = root;
@@ -827,6 +845,7 @@ class SearchBlock {
 		if ( url ) {
 			pushRecent( q, type );
 			writeLast( q, type );
+			trackSearch( q, type );
 			this.setBusy();
 			this.navigate( url );
 			return;
@@ -877,6 +896,7 @@ if ( document.readyState === 'loading' ) {
 
 export {
 	SearchBlock,
+	trackSearch,
 	DEBOUNCE_MS_MAP,
 	STORAGE_KEY_RECENT,
 	STORAGE_KEY_LAST,

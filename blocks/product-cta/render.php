@@ -146,6 +146,53 @@ require_once AUCTEENO_PLUGIN_DIR . 'includes/blocks/class-product-cta-renderer.p
 $aucteeno_buttons = array();
 
 if ( $aucteeno_show_bidding ) {
+	$aucteeno_is_auction    = 'aucteeno-ext-auction' === $aucteeno_product->get_type();
+	$aucteeno_auction_title = '';
+	if ( $aucteeno_is_auction && method_exists( $aucteeno_product, 'get_name' ) ) {
+		$aucteeno_auction_title = (string) $aucteeno_product->get_name();
+	} elseif ( method_exists( $aucteeno_product, 'get_auction_id' ) ) {
+		$aucteeno_parent_auction = wc_get_product( $aucteeno_product->get_auction_id() );
+		if ( $aucteeno_parent_auction instanceof \WC_Product && method_exists( $aucteeno_parent_auction, 'get_name' ) ) {
+			$aucteeno_auction_title = (string) $aucteeno_parent_auction->get_name();
+		}
+	}
+
+	/**
+	 * Filters the listing identity a bidding form reports to analytics.
+	 *
+	 * The bidding form's submit fires a GA4 `outbound_click` event carrying
+	 * these values (see blocks/product-cta/src/view.js). The ids are left
+	 * empty here; a sync plugin fills them with the source system's ids.
+	 * Empty values are not rendered and not sent.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param array      $data    Keys: link_kind (auction|lot), seller_id, seller_name,
+	 *                            auction_id, auction_title, item_id.
+	 * @param WC_Product $product The product being rendered.
+	 */
+	$aucteeno_tracking = apply_filters(
+		'aucteeno_product_cta_tracking_data',
+		array(
+			'link_kind'     => $aucteeno_is_auction ? 'auction' : 'lot',
+			'seller_id'     => '',
+			'seller_name'   => '',
+			'auction_id'    => '',
+			'auction_title' => $aucteeno_auction_title,
+			'item_id'       => '',
+		),
+		$aucteeno_product
+	);
+
+	$aucteeno_form_attrs = array( 'data-aucteeno-outbound' => '1' );
+	foreach ( array( 'link_kind', 'seller_id', 'seller_name', 'auction_id', 'auction_title', 'item_id' ) as $aucteeno_tracking_key ) {
+		$aucteeno_tracking_value = is_array( $aucteeno_tracking ) ? ( $aucteeno_tracking[ $aucteeno_tracking_key ] ?? '' ) : '';
+		if ( ! is_scalar( $aucteeno_tracking_value ) || '' === (string) $aucteeno_tracking_value ) {
+			continue;
+		}
+		$aucteeno_form_attrs[ 'data-' . str_replace( '_', '-', $aucteeno_tracking_key ) ] = (string) $aucteeno_tracking_value;
+	}
+
 	$aucteeno_buttons[] = array(
 		'id'       => 'bidding',
 		'wrapper'  => 'form',
@@ -159,6 +206,7 @@ if ( $aucteeno_show_bidding ) {
 			'target'        => '_blank',
 			'rel'           => 'noopener noreferrer',
 			'classes'       => array( 'is-bidding' ),
+			'attrs'         => $aucteeno_form_attrs,
 			'hidden_fields' => $aucteeno_form_query_params,
 		),
 		'priority' => 10,

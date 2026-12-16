@@ -145,4 +145,43 @@ class Product_Cta_Renderer_Test extends TestCase {
         $this->assertStringContainsString( 'ok-button', $html );
         $this->assertStringNotContainsString( 'no-id', $html );
     }
+
+    public function test_form_attrs_render_on_the_form_tag(): void {
+        $html = Product_Cta_Renderer::render_button( array(
+            'id'      => 'bidding',
+            'wrapper' => 'form',
+            'text'    => 'Bid',
+            'form'    => array(
+                'action' => 'https://example.com/a',
+                'attrs'  => array(
+                    'data-aucteeno-outbound' => '1',
+                    'data-item-id'           => 'I1',
+                ),
+            ),
+        ) );
+
+        $this->assertMatchesRegularExpression( '/<form [^>]*data-aucteeno-outbound="1"[^>]*data-item-id="I1"[^>]*>/', $html );
+    }
+
+    public function test_form_attrs_cannot_override_reserved_or_unsafe_attributes(): void {
+        $html = Product_Cta_Renderer::render_button( array(
+            'id'      => 'bidding',
+            'wrapper' => 'form',
+            'text'    => 'Bid',
+            'form'    => array(
+                'action' => 'https://example.com/a',
+                'attrs'  => array(
+                    'action'   => 'https://evil.example/',
+                    'class'    => 'x',
+                    'onsubmit' => 'alert(1)',
+                    'style'    => 'display:none',
+                ),
+            ),
+        ) );
+
+        $this->assertSame( 1, substr_count( $html, 'action=' ) );
+        $this->assertStringNotContainsString( 'evil.example', $html );
+        $this->assertStringNotContainsString( 'onsubmit', $html );
+        $this->assertStringNotContainsString( 'style=', $html );
+    }
 }

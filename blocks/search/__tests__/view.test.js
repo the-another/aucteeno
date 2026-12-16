@@ -12,6 +12,7 @@ import {
 	STORAGE_KEY_LAST,
 	pushRecent,
 	readRecent,
+	trackSearch,
 } from '../src/view';
 
 function makeRoot() {
@@ -471,6 +472,50 @@ describe( 'Aucteeno Search recent searches', () => {
 			.querySelector( '.aucteeno-search-modal__recent-clear' )
 			.click();
 		expect( readRecent().length ).toBe( 0 );
+	} );
+} );
+
+describe( 'Aucteeno Search GA4 search event', () => {
+	beforeEach( () => {
+		localStorage.clear();
+		document.body.innerHTML = '';
+		SearchBlock.openInstance = null;
+	} );
+
+	afterEach( () => {
+		delete window.gtag;
+	} );
+
+	it( 'submitting a search sends one search event with the term', () => {
+		const navigateSpy = jest
+			.spyOn( SearchBlock.prototype, 'navigate' )
+			.mockImplementation( () => {} );
+		window.gtag = jest.fn();
+
+		const root = makeRoot();
+		root.dataset.itemsPageUrl = 'https://example.com/search-items/';
+		const block = new SearchBlock( root );
+		block.open();
+		block.modal.input.value = 'tractor';
+		block.modal.submit.click();
+
+		expect( window.gtag ).toHaveBeenCalledTimes( 1 );
+		expect( window.gtag ).toHaveBeenCalledWith( 'event', 'search', {
+			search_term: 'tractor',
+			search_type: 'items',
+			transport_type: 'beacon',
+		} );
+		expect( navigateSpy ).toHaveBeenCalledTimes( 1 );
+
+		navigateSpy.mockRestore();
+	} );
+
+	it( 'trackSearch without gtag, or with a failing gtag, never throws', () => {
+		expect( () => trackSearch( 'tractor', 'items' ) ).not.toThrow();
+		window.gtag = jest.fn( () => {
+			throw new Error( 'blocked' );
+		} );
+		expect( () => trackSearch( 'tractor', 'items' ) ).not.toThrow();
 	} );
 } );
 

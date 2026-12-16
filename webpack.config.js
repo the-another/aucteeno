@@ -50,6 +50,7 @@ const viewEntries = {
 	'field-starts-at/view': path.resolve( __dirname, 'blocks/field-starts-at/src/view.js' ),
 	'field-ends-at/view': path.resolve( __dirname, 'blocks/field-ends-at/src/view.js' ),
 	'search/view': path.resolve( __dirname, 'blocks/search/src/view.js' ),
+	'product-cta/view': path.resolve( __dirname, 'blocks/product-cta/src/view.js' ),
 };
 
 // Editor config - standard @wordpress/scripts config.

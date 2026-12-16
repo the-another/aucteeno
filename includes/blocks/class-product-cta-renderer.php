@@ -54,12 +54,13 @@ class Product_Cta_Renderer {
 		}
 
 		return sprintf(
-			'<form class="%s" action="%s" method="%s" target="%s" rel="%s">%s%s</form>',
+			'<form class="%s" action="%s" method="%s" target="%s" rel="%s"%s>%s%s</form>',
 			implode( ' ', array_map( 'esc_attr', $form_classes ) ),
 			esc_url( $form['action'] ?? '' ),
 			esc_attr( $form['method'] ?? 'get' ),
 			esc_attr( $form['target'] ?? '' ),
 			esc_attr( $form['rel'] ?? '' ),
+			self::format_attrs( self::reserved_form_attrs_removed( (array) ( $form['attrs'] ?? array() ) ) ),
 			$hidden_html,
 			$button_html
 		);
@@ -85,6 +86,20 @@ class Product_Cta_Renderer {
 			),
 			$button
 		);
+	}
+
+	/**
+	 * Drop form attributes the renderer already writes, so an extra attribute
+	 * can never duplicate or override class, action, method, target or rel.
+	 *
+	 * @param array $attrs Map of attribute name to scalar value.
+	 * @return array The map without reserved names.
+	 */
+	private static function reserved_form_attrs_removed( array $attrs ): array {
+		foreach ( array( 'class', 'action', 'method', 'target', 'rel' ) as $reserved ) {
+			unset( $attrs[ $reserved ] );
+		}
+		return $attrs;
 	}
 
 	/**
