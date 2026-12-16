@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.10.1
+Stable tag: 1.10.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -164,6 +164,9 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 
 == Changelog ==
 
+= 1.10.2 - 2026-12-16 =
+* Fix: The query loop's infinite-scroll loading indicator no longer overflows its container (it was 64px wider than the list), which gave pages a horizontal scrollbar while it was visible (#40)
+
 = 1.10.1 - 2026-12-16 =
 * Chore: Build with Strauss instead of the deprecated Mozart. Strauss runs from a pinned, checksummed phar, so it adds nothing to `composer.lock`; Mozart, `league/flysystem` and `league/mime-type-detection` leave the dev lock, and the advisory ignore the 1.10.0 release needed is gone. The plugin has no runtime packages to prefix, so the shipped plugin is functionally identical to 1.10.0
 
@@ -277,7 +280,7 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 * Chore: Fix PHPCS alignment violations and re-add lockfile fsevents entry
 
 = 1.4.2 - 2026-04-14 =
-* Version bump
+* Fix: The query loop's infinite-scroll loading indicator no longer overflows its container (it was 64px wider than the list), which gave pages a horizontal scrollbar while it was visible (#40)
 
 = 1.4.1 - 2026-04-14 =
 * Optimized bidding status count queries — split OR-based queries into per-status queries leveraging composite indexes
@@ -312,7 +315,7 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 * REST API sort parameter now accepts lot_number value for both auctions and items endpoints
 
 = 1.2.1 - 2026-04-10 =
-* Version bump
+* Fix: The query loop's infinite-scroll loading indicator no longer overflows its container (it was 64px wider than the list), which gave pages a horizontal scrollbar while it was visible (#40)
 
 = 1.2.1 - 2026-04-10 =
 * Added aucteeno_product_context_data filter (per-product) and aucteeno_products_context_data filter (batch, fires once per query) as extension points for enriching block context data
