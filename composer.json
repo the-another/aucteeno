@@ -56,7 +56,15 @@
     "allow-plugins": {
       "dealerdirect/phpcodesniffer-composer-installer": true
     },
-    "sort-packages": true
+    "sort-packages": true,
+    "policy": {
+      "advisories": {
+        "ignore-id": {
+          "PKSA-w9tt-7782-78jx": "league/flysystem 1.x is pulled in only by coenjacobs/mozart, a require-dev build tool; it never ships in the plugin zip.",
+          "PKSA-pwh8-d4fr-nywn": "league/flysystem 1.x is pulled in only by coenjacobs/mozart, a require-dev build tool; it never ships in the plugin zip."
+        }
+      }
+    }
   },
   "extra": {
     "mozart": {
