@@ -132,6 +132,7 @@
 	display: none;
 	flex-basis: 100%;
 	width: 100%;
+
 	/* The 2rem padding must sit inside the 100%, or the row is 4rem wider
 	   than its container and the page scrolls sideways. */
 	box-sizing: border-box;
