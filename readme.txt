@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.10.0
+Stable tag: 1.10.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -164,8 +164,8 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 
 == Changelog ==
 
-= 1.10.0 - 2026-12-16 =
-* Version bump
+= 1.10.1 - 2026-12-16 =
+* Chore: Build with Strauss instead of the deprecated Mozart. Strauss runs from a pinned, checksummed phar, so it adds nothing to `composer.lock`; Mozart, `league/flysystem` and `league/mime-type-detection` leave the dev lock, and the advisory ignore the 1.10.0 release needed is gone. The plugin has no runtime packages to prefix, so the shipped plugin is functionally identical to 1.10.0
 
 = 1.10.0 - 2026-12-16 =
 * Add: `aucteeno_analytics_events_enabled` filter (default `false`). Nothing below happens unless a site plugin turns it on; with it off, every block renders exactly as in 1.9.0
