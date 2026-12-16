@@ -145,7 +145,22 @@ require_once AUCTEENO_PLUGIN_DIR . 'includes/blocks/class-product-cta-renderer.p
 
 $aucteeno_buttons = array();
 
-if ( $aucteeno_show_bidding ) {
+/**
+ * Filters whether Aucteeno blocks emit analytics events.
+ *
+ * Off by default. When on, the bidding form carries the listing's identity
+ * and reports a GA4 `outbound_click` on submit, and the search block reports
+ * a GA4 `search` event. Events are sent only where a `gtag` function exists
+ * on the page; this plugin never loads a tag itself.
+ *
+ * @since 1.10.0
+ *
+ * @param bool $enabled Whether analytics events are emitted. Default false.
+ */
+$aucteeno_analytics_enabled = (bool) apply_filters( 'aucteeno_analytics_events_enabled', false );
+
+$aucteeno_form_attrs = array();
+if ( $aucteeno_show_bidding && $aucteeno_analytics_enabled ) {
 	$aucteeno_is_auction    = 'aucteeno-ext-auction' === $aucteeno_product->get_type();
 	$aucteeno_auction_title = '';
 	if ( $aucteeno_is_auction && method_exists( $aucteeno_product, 'get_name' ) ) {
@@ -192,7 +207,9 @@ if ( $aucteeno_show_bidding ) {
 		}
 		$aucteeno_form_attrs[ 'data-' . str_replace( '_', '-', $aucteeno_tracking_key ) ] = (string) $aucteeno_tracking_value;
 	}
+}
 
+if ( $aucteeno_show_bidding ) {
 	$aucteeno_buttons[] = array(
 		'id'       => 'bidding',
 		'wrapper'  => 'form',

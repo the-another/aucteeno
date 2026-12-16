@@ -494,6 +494,7 @@ describe( 'Aucteeno Search GA4 search event', () => {
 
 		const root = makeRoot();
 		root.dataset.itemsPageUrl = 'https://example.com/search-items/';
+		root.dataset.analytics = '1';
 		const block = new SearchBlock( root );
 		block.open();
 		block.modal.input.value = 'tractor';
@@ -505,6 +506,25 @@ describe( 'Aucteeno Search GA4 search event', () => {
 			search_type: 'items',
 			transport_type: 'beacon',
 		} );
+		expect( navigateSpy ).toHaveBeenCalledTimes( 1 );
+
+		navigateSpy.mockRestore();
+	} );
+
+	it( 'sends nothing unless the block enables analytics', () => {
+		const navigateSpy = jest
+			.spyOn( SearchBlock.prototype, 'navigate' )
+			.mockImplementation( () => {} );
+		window.gtag = jest.fn();
+
+		const root = makeRoot();
+		root.dataset.itemsPageUrl = 'https://example.com/search-items/';
+		const block = new SearchBlock( root );
+		block.open();
+		block.modal.input.value = 'tractor';
+		block.modal.submit.click();
+
+		expect( window.gtag ).not.toHaveBeenCalled();
 		expect( navigateSpy ).toHaveBeenCalledTimes( 1 );
 
 		navigateSpy.mockRestore();

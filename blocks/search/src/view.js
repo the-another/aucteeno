@@ -142,6 +142,9 @@ class SearchBlock {
 	readConfig( el ) {
 		return {
 			defaultType: el.dataset.defaultType || 'items',
+			// Set by render.php only when the aucteeno_analytics_events_enabled
+			// filter is on; the plugin sends no analytics events otherwise.
+			analytics: el.dataset.analytics === '1',
 			debounceMs: parseIntOrDefault( el.dataset.debounceMs, 250 ),
 			recentTimeoutSec: Math.max(
 				1,
@@ -845,7 +848,9 @@ class SearchBlock {
 		if ( url ) {
 			pushRecent( q, type );
 			writeLast( q, type );
-			trackSearch( q, type );
+			if ( this.cfg.analytics ) {
+				trackSearch( q, type );
+			}
 			this.setBusy();
 			this.navigate( url );
 			return;

@@ -119,7 +119,25 @@ class Product_Cta_Render_Test extends TestCase {
 		$this->assertSame( '', $html );
 	}
 
+    public function test_bidding_form_has_no_tracking_attributes_by_default(): void {
+        $product = Mockery::mock( \WC_Product::class );
+        $product->shouldReceive( 'get_type' )->andReturn( 'aucteeno-ext-auction' );
+        $product->shouldReceive( 'get_product_url' )->andReturn( 'https://example.com/p/1' );
+        $product->shouldReceive( 'get_id' )->andReturn( 1 );
+
+        $html = $this->run_render(
+            array( 'showBiddingButton' => true, 'showWishlistButton' => false ),
+            $product,
+            array( 'aucteeno/item' => array( 'id' => 1 ) )
+        );
+
+        $this->assertStringContainsString( 'wp-block-aucteeno-product-cta__form', $html, 'the bidding form still renders' );
+        $this->assertStringNotContainsString( 'data-aucteeno-outbound', $html );
+        $this->assertStringNotContainsString( 'data-link-kind', $html );
+    }
+
     public function test_bidding_form_carries_outbound_tracking_attributes(): void {
+        \Brain\Monkey\Filters\expectApplied( 'aucteeno_analytics_events_enabled' )->andReturn( true );
         $product = Mockery::mock( \WC_Product::class );
         $product->shouldReceive( 'get_type' )->andReturn( 'aucteeno-ext-auction' );
         $product->shouldReceive( 'get_product_url' )->andReturn( 'https://example.com/p/1' );
@@ -142,6 +160,7 @@ class Product_Cta_Render_Test extends TestCase {
         $product->shouldReceive( 'get_product_url' )->andReturn( 'https://example.com/p/1' );
         $product->shouldReceive( 'get_id' )->andReturn( 1 );
 
+        \Brain\Monkey\Filters\expectApplied( 'aucteeno_analytics_events_enabled' )->andReturn( true );
         \Brain\Monkey\Filters\expectApplied( 'aucteeno_product_cta_tracking_data' )
             ->once()
             ->andReturnUsing(
