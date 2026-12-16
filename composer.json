@@ -3,7 +3,7 @@
   "description": "Custom WooCommerce plugin for auction and item management",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
-  "version": "1.10.0",
+  "version": "1.10.1",
   "author": {
     "name": "The Another",
     "email": "hello@theanother.org",
@@ -28,7 +28,6 @@
   "require-dev": {
     "automattic/vipwpcs": "^3.0",
     "brain/monkey": "^2.6",
-    "coenjacobs/mozart": "^0.7.1",
     "composer/composer": "^2.7",
     "johnpbloch/wordpress-core": "^6.9",
     "mockery/mockery": "^1.6",
@@ -56,33 +55,30 @@
     "allow-plugins": {
       "dealerdirect/phpcodesniffer-composer-installer": true
     },
-    "sort-packages": true,
-    "policy": {
-      "advisories": {
-        "ignore-id": {
-          "PKSA-w9tt-7782-78jx": "league/flysystem 1.x is pulled in only by coenjacobs/mozart, a require-dev build tool; it never ships in the plugin zip.",
-          "PKSA-pwh8-d4fr-nywn": "league/flysystem 1.x is pulled in only by coenjacobs/mozart, a require-dev build tool; it never ships in the plugin zip."
-        }
-      }
-    }
+    "sort-packages": true
   },
   "extra": {
-    "mozart": {
-      "dep_namespace": "The_Another\\Plugin\\Aucteeno\\Dependencies\\",
-      "dep_directory": "/dependencies/",
-      "classmap_directory": "/includes/classes/",
+    "strauss": {
+      "target_directory": "dependencies",
+      "namespace_prefix": "The_Another\\Plugin\\Aucteeno\\Dependencies\\",
       "classmap_prefix": "The_Another_Plugin_Aucteeno_",
-      "packages": []
+      "packages": [],
+      "update_call_sites": false,
+      "include_modified_date": false,
+      "include_author": false
     }
   },
   "scripts": {
     "phpcs": "@php vendor/bin/phpcs",
     "phpcbf": "@php vendor/bin/phpcbf",
     "test": "@php vendor/bin/phpunit",
-    "mozart": "mozart compose && node scripts/move-production-vendor.js",
+    "strauss": [
+      "node scripts/fetch-strauss.js",
+      "@php bin/strauss.phar"
+    ],
     "build": [
       "composer install -q --no-suggest",
-      "@composer mozart",
+      "@composer strauss",
       "node scripts/remove-vendor.js",
       "@composer dump-autoload"
     ]
