@@ -54,6 +54,7 @@ coverage/
 
 # PHP / Composer dependencies
 vendor/
+bin/
 composer.phar
 .phpunit.result.cache
 .phpunit.cache
@@ -98,3 +99,4 @@ coverage/
 
 .claude/
 docs/superpowers/
+/dependencies/
