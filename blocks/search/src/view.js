@@ -86,6 +86,24 @@ function parseIntOrDefault( value, fallback ) {
 	return Number.isNaN( parsed ) ? fallback : parsed;
 }
 
+// Reports a submitted search to GA4 as the recommended `search` event. Sent as
+// a beacon because the page navigates away right after. Does nothing without
+// gtag (no GA tag, or analytics not consented), and never throws.
+function trackSearch( q, type ) {
+	if ( typeof window.gtag !== 'function' ) {
+		return;
+	}
+	try {
+		window.gtag( 'event', 'search', {
+			search_term: q,
+			search_type: type,
+			transport_type: 'beacon',
+		} );
+	} catch {
+		// Analytics must never break search.
+	}
+}
+
 class SearchBlock {
 	constructor( root ) {
 		this.root = root;
@@ -124,6 +142,9 @@ class SearchBlock {
 	readConfig( el ) {
 		return {
 			defaultType: el.dataset.defaultType || 'items',
+			// Set by render.php only when the aucteeno_analytics_events_enabled
+			// filter is on; the plugin sends no analytics events otherwise.
+			analytics: el.dataset.analytics === '1',
 			debounceMs: parseIntOrDefault( el.dataset.debounceMs, 250 ),
 			recentTimeoutSec: Math.max(
 				1,
@@ -827,6 +848,9 @@ class SearchBlock {
 		if ( url ) {
 			pushRecent( q, type );
 			writeLast( q, type );
+			if ( this.cfg.analytics ) {
+				trackSearch( q, type );
+			}
 			this.setBusy();
 			this.navigate( url );
 			return;
@@ -877,6 +901,7 @@ if ( document.readyState === 'loading' ) {
 
 export {
 	SearchBlock,
+	trackSearch,
 	DEBOUNCE_MS_MAP,
 	STORAGE_KEY_RECENT,
 	STORAGE_KEY_LAST,

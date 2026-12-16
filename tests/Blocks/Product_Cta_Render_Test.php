@@ -118,4 +118,70 @@ class Product_Cta_Render_Test extends TestCase {
 
 		$this->assertSame( '', $html );
 	}
+
+    public function test_bidding_form_has_no_tracking_attributes_by_default(): void {
+        $product = Mockery::mock( \WC_Product::class );
+        $product->shouldReceive( 'get_type' )->andReturn( 'aucteeno-ext-auction' );
+        $product->shouldReceive( 'get_product_url' )->andReturn( 'https://example.com/p/1' );
+        $product->shouldReceive( 'get_id' )->andReturn( 1 );
+
+        $html = $this->run_render(
+            array( 'showBiddingButton' => true, 'showWishlistButton' => false ),
+            $product,
+            array( 'aucteeno/item' => array( 'id' => 1 ) )
+        );
+
+        $this->assertStringContainsString( 'wp-block-aucteeno-product-cta__form', $html, 'the bidding form still renders' );
+        $this->assertStringNotContainsString( 'data-aucteeno-outbound', $html );
+        $this->assertStringNotContainsString( 'data-link-kind', $html );
+    }
+
+    public function test_bidding_form_carries_outbound_tracking_attributes(): void {
+        \Brain\Monkey\Filters\expectApplied( 'aucteeno_analytics_events_enabled' )->andReturn( true );
+        $product = Mockery::mock( \WC_Product::class );
+        $product->shouldReceive( 'get_type' )->andReturn( 'aucteeno-ext-auction' );
+        $product->shouldReceive( 'get_product_url' )->andReturn( 'https://example.com/p/1' );
+        $product->shouldReceive( 'get_id' )->andReturn( 1 );
+
+        $html = $this->run_render(
+            array( 'showBiddingButton' => true, 'showWishlistButton' => false ),
+            $product,
+            array( 'aucteeno/item' => array( 'id' => 1 ) )
+        );
+
+        $this->assertMatchesRegularExpression( '/<form [^>]*data-aucteeno-outbound="1"/', $html );
+        $this->assertStringContainsString( 'data-link-kind="auction"', $html );
+        $this->assertStringNotContainsString( 'data-item-id', $html, 'empty ids are not rendered' );
+    }
+
+    public function test_tracking_filter_fills_listing_ids(): void {
+        $product = Mockery::mock( \WC_Product::class );
+        $product->shouldReceive( 'get_type' )->andReturn( 'aucteeno-ext-item' );
+        $product->shouldReceive( 'get_product_url' )->andReturn( 'https://example.com/p/1' );
+        $product->shouldReceive( 'get_id' )->andReturn( 1 );
+
+        \Brain\Monkey\Filters\expectApplied( 'aucteeno_analytics_events_enabled' )->andReturn( true );
+        \Brain\Monkey\Filters\expectApplied( 'aucteeno_product_cta_tracking_data' )
+            ->once()
+            ->andReturnUsing(
+                static function ( array $data ) {
+                    $data['seller_id']   = 'S1';
+                    $data['seller_name'] = 'Purple "Wave"';
+                    $data['auction_id']  = 'C1';
+                    $data['item_id']     = 'I1';
+                    return $data;
+                }
+            );
+
+        $html = $this->run_render(
+            array( 'showBiddingButton' => true, 'showWishlistButton' => false ),
+            $product,
+            array( 'aucteeno/item' => array( 'id' => 1 ) )
+        );
+
+        $this->assertStringContainsString( 'data-link-kind="lot"', $html );
+        $this->assertStringContainsString( 'data-seller-id="S1"', $html );
+        $this->assertStringContainsString( 'data-auction-id="C1"', $html );
+        $this->assertStringContainsString( 'data-item-id="I1"', $html );
+    }
 }

@@ -88,6 +88,11 @@ if ( $disable_live ) {
 	$wrapper_args['data-rest-nonce'] = wp_create_nonce( 'wp_rest' );
 }
 
+/** This filter is documented in blocks/product-cta/render.php */
+if ( apply_filters( 'aucteeno_analytics_events_enabled', false ) ) {
+	$wrapper_args['data-analytics'] = '1';
+}
+
 $wrapper_attrs = get_block_wrapper_attributes( $wrapper_args );
 ?>
 <div <?php echo $wrapper_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- get_block_wrapper_attributes returns escaped output ?>>
