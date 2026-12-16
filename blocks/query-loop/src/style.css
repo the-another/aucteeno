@@ -132,6 +132,9 @@
 	display: none;
 	flex-basis: 100%;
 	width: 100%;
+	/* The 2rem padding must sit inside the 100%, or the row is 4rem wider
+	   than its container and the page scrolls sideways. */
+	box-sizing: border-box;
 	text-align: center;
 	padding: 2rem;
 	color: #666;
@@ -145,6 +148,7 @@
 .aucteeno-query-loop__sentinel {
 	flex-basis: 100%;
 	width: 100%;
+	box-sizing: border-box;
 	height: 1px;
 	visibility: hidden;
 	pointer-events: none;
