@@ -33,7 +33,7 @@ make lint
 # Auto-fix code style issues
 make format
 
-# Build Mozart dependencies (namespace prefixing)
+# Build Strauss dependencies (namespace prefixing)
 make build
 
 # Update composer dependencies
@@ -330,4 +330,4 @@ Key columns:
 
 7. **Permalinks:** After changing permalink structure, flush rewrite rules by deactivating/reactivating plugin or visiting Settings → Permalinks.
 
-8. **Mozart:** Dependencies in `composer.json` marked for Mozart get namespaced and moved to `/dependencies/` to avoid conflicts.
+8. **Strauss:** Runtime packages listed under `extra.strauss.packages` in `composer.json` get namespaced into `/dependencies/` to avoid conflicts. Strauss runs from a pinned phar (`scripts/fetch-strauss.js` verifies its SHA-256), so it adds nothing to `composer.lock`. It replaced Mozart, which is deprecated and whose `league/flysystem` 1.x dependency Composer 2.11 blocks.

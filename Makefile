@@ -1,4 +1,4 @@
-.PHONY: install install-dev update build mozart-build dump-autoload dump-autoload-dev lint lint-php lint-js format test docker-build docker-run docker-shell release all clean
+.PHONY: install install-dev update build strauss-build dump-autoload dump-autoload-dev lint lint-php lint-js format test docker-build docker-run docker-shell release all clean
 
 # Docker image name
 DOCKER_IMAGE = the-another-runner:latest
@@ -26,15 +26,15 @@ install-dev: docker-build
 update: docker-build
 	$(DOCKER_RUN) composer update
 
-# Build Mozart dependencies (runs in Docker)
+# Build Strauss dependencies (runs in Docker)
 build: docker-build
 	$(DOCKER_RUN) composer install
 	$(DOCKER_RUN) npm install
 	$(DOCKER_RUN) composer build
 	$(DOCKER_RUN) npm run build
 
-# Build Mozart dependencies in parallel (alias for build)
-mozart-build: build
+# Build Strauss dependencies (alias for build)
+strauss-build: build
 
 # Dump autoloader without dev dependencies (runs in Docker)
 dump-autoload: docker-build
@@ -81,5 +81,5 @@ all: install-dev build lint test
 
 # Clean vendor, dependencies, and build files
 clean:
-	rm -rf vendor/ dependencies/ composer.lock build/
+	rm -rf vendor/ bin/ dependencies/ composer.lock build/
 
