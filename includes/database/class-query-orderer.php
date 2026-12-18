@@ -219,8 +219,19 @@ class Query_Orderer {
 		// Get pre-resolved term_taxonomy_id for product_type.
 		$ttid = $this->get_product_type_ttid( Product_Item::PRODUCT_TYPE );
 
+		// Category/tag clauses resolve against the term index; a single-term clause drives the query.
+		$term_plan = $this->get_term_plan( $query, 'items' );
+		if ( $term_plan['driven'] ) {
+			$items_table = Database_Term_Index::get_table_name();
+		}
+		$id_column = $term_plan['id_column'];
+
+		// Redundant for valid rows (a running or upcoming lot ends after now), but it lets the
+		// term index's idx_term_active serve the status-spanning ordering as a bounded range.
+		$active_floor = $term_plan['driven'] ? 'AND i.bidding_ends_at > UNIX_TIMESTAMP()' : '';
+
 		// Build WHERE conditions from query filters.
-		$where_conditions = $this->build_where_conditions( $query, 'items' );
+		$where_conditions = $this->build_where_conditions( $query, 'items', $term_plan );
 
 		// Use OFFSET-based pagination with optimized subqueries.
 		$offset = ( $page - 1 ) * $per_page;
@@ -245,16 +256,16 @@ class Query_Orderer {
 				(
 					-- Expired items (status = 30) - ordered and limited early
 					-- Only include items that have already ended
-					SELECT i.item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 3 as sort_group
+					SELECT i.{$id_column} AS item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 3 as sort_group
 					FROM {$items_table} i
-					INNER JOIN {$wpdb->posts} p ON i.item_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON i.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE i.bidding_status = 30
 						AND i.bidding_ends_at <= UNIX_TIMESTAMP()
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY i.bidding_ends_at DESC, i.item_id ASC
+					ORDER BY i.bidding_ends_at DESC, i.{$id_column} ASC
 					LIMIT %d
 				)";
 				$expired_args     = array( $ttid, $fetch_per_group );
@@ -266,9 +277,9 @@ class Query_Orderer {
 				(
 					-- Running items (status = 10) - ordered and limited early
 					-- Only include items that have actually started and not yet ended
-					SELECT i.item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 1 as sort_group
+					SELECT i.{$id_column} AS item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 1 as sort_group
 					FROM {$items_table} i
-					INNER JOIN {$wpdb->posts} p ON i.item_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON i.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE i.bidding_status = 10
 						AND i.bidding_starts_at <= UNIX_TIMESTAMP()
@@ -276,23 +287,23 @@ class Query_Orderer {
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY i.bidding_ends_at ASC, i.lot_sort_key ASC, i.item_id ASC
+					ORDER BY i.bidding_ends_at ASC, i.lot_sort_key ASC, i.{$id_column} ASC
 					LIMIT %d
 				)
 				UNION ALL
 				(
 					-- Upcoming items (status = 20) - ordered and limited early
 					-- Only include items that haven't started yet
-					SELECT i.item_id, i.bidding_starts_at as sort_time, i.lot_sort_key, 2 as sort_group
+					SELECT i.{$id_column} AS item_id, i.bidding_starts_at as sort_time, i.lot_sort_key, 2 as sort_group
 					FROM {$items_table} i
-					INNER JOIN {$wpdb->posts} p ON i.item_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON i.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE i.bidding_status = 20
 						AND i.bidding_starts_at > UNIX_TIMESTAMP()
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY i.bidding_starts_at ASC, i.lot_sort_key ASC, i.item_id ASC
+					ORDER BY i.bidding_starts_at ASC, i.lot_sort_key ASC, i.{$id_column} ASC
 					LIMIT %d
 				)
 				{$expired_subquery}
@@ -331,16 +342,16 @@ class Query_Orderer {
 				UNION ALL
 				(
 					-- Expired items
-					SELECT i.item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 2 as sort_group
+					SELECT i.{$id_column} AS item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 2 as sort_group
 					FROM {$items_table} i
-					INNER JOIN {$wpdb->posts} p ON i.item_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON i.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE i.bidding_status = 30
 						AND i.bidding_ends_at <= UNIX_TIMESTAMP()
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY i.bidding_ends_at DESC, i.item_id ASC
+					ORDER BY i.bidding_ends_at DESC, i.{$id_column} ASC
 					LIMIT %d
 				)";
 				$expired_args     = array( $ttid, $fetch_per_group );
@@ -351,19 +362,20 @@ class Query_Orderer {
 			FROM (
 				(
 					-- Active items (running + upcoming)
-					SELECT i.item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 1 as sort_group
+					SELECT i.{$id_column} AS item_id, i.bidding_ends_at as sort_time, i.lot_sort_key, 1 as sort_group
 					FROM {$items_table} i
-					INNER JOIN {$wpdb->posts} p ON i.item_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON i.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE i.bidding_status IN (10, 20)
 						AND (
 							(i.bidding_status = 10 AND i.bidding_starts_at <= UNIX_TIMESTAMP() AND i.bidding_ends_at > UNIX_TIMESTAMP())
 							OR (i.bidding_status = 20 AND i.bidding_starts_at > UNIX_TIMESTAMP())
 						)
+						{$active_floor}
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY i.bidding_ends_at ASC, i.lot_sort_key ASC, i.item_id ASC
+					ORDER BY i.bidding_ends_at ASC, i.lot_sort_key ASC, i.{$id_column} ASC
 					LIMIT %d
 				)
 				{$expired_subquery}
@@ -412,8 +424,20 @@ class Query_Orderer {
 		// Get pre-resolved term_taxonomy_id for product_type.
 		$ttid = $this->get_product_type_ttid( Product_Auction::PRODUCT_TYPE );
 
+		// Category/tag clauses resolve against the term index; a single-term clause drives the query.
+		$term_plan = $this->get_term_plan( $query, 'auctions' );
+		if ( $term_plan['driven'] ) {
+			$auctions_table = Database_Term_Index::get_table_name();
+		}
+		$id_column = $term_plan['id_column'];
+
+		// See get_ordered_item_ids(). Auctions carry lot_sort_key = 0 in the index, which keeps the
+		// ORDER BY aligned with the key.
+		$active_floor = $term_plan['driven'] ? 'AND a.bidding_ends_at > UNIX_TIMESTAMP()' : '';
+		$sort_key     = $term_plan['driven'] ? 'a.lot_sort_key ASC, ' : '';
+
 		// Build WHERE conditions from query filters.
-		$where_conditions = $this->build_where_conditions( $query, 'auctions' );
+		$where_conditions = $this->build_where_conditions( $query, 'auctions', $term_plan );
 
 		// Fetch per_page items from each status group.
 		// The outer query will then order across groups and apply final LIMIT/OFFSET.
@@ -436,16 +460,16 @@ class Query_Orderer {
 				(
 					-- Expired auctions (status = 30) - ordered and limited early
 					-- Only include auctions that have already ended
-					SELECT a.auction_id, a.bidding_ends_at as sort_time, 3 as sort_group
+					SELECT a.{$id_column} AS auction_id, a.bidding_ends_at as sort_time, 3 as sort_group
 					FROM {$auctions_table} a
-					INNER JOIN {$wpdb->posts} p ON a.auction_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON a.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE a.bidding_status = 30
 						AND a.bidding_ends_at <= UNIX_TIMESTAMP()
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY a.bidding_ends_at DESC, a.auction_id ASC
+					ORDER BY a.bidding_ends_at DESC, a.{$id_column} ASC
 					LIMIT %d
 				)";
 				$expired_args     = array( $ttid, $fetch_per_group );
@@ -457,9 +481,9 @@ class Query_Orderer {
 				(
 					-- Running auctions (status = 10) - ordered and limited early
 					-- Only include auctions that have actually started and not yet ended
-					SELECT a.auction_id, a.bidding_ends_at as sort_time, 1 as sort_group
+					SELECT a.{$id_column} AS auction_id, a.bidding_ends_at as sort_time, 1 as sort_group
 					FROM {$auctions_table} a
-					INNER JOIN {$wpdb->posts} p ON a.auction_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON a.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE a.bidding_status = 10
 						AND a.bidding_starts_at <= UNIX_TIMESTAMP()
@@ -467,23 +491,23 @@ class Query_Orderer {
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY a.bidding_ends_at ASC, a.auction_id ASC
+					ORDER BY a.bidding_ends_at ASC, {$sort_key}a.{$id_column} ASC
 					LIMIT %d
 				)
 				UNION ALL
 				(
 					-- Upcoming auctions (status = 20) - ordered and limited early
 					-- Only include auctions that haven't started yet
-					SELECT a.auction_id, a.bidding_starts_at as sort_time, 2 as sort_group
+					SELECT a.{$id_column} AS auction_id, a.bidding_starts_at as sort_time, 2 as sort_group
 					FROM {$auctions_table} a
-					INNER JOIN {$wpdb->posts} p ON a.auction_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON a.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE a.bidding_status = 20
 						AND a.bidding_starts_at > UNIX_TIMESTAMP()
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY a.bidding_starts_at ASC, a.auction_id ASC
+					ORDER BY a.bidding_starts_at ASC, {$sort_key}a.{$id_column} ASC
 					LIMIT %d
 				)
 				{$expired_subquery}
@@ -521,16 +545,16 @@ class Query_Orderer {
 				UNION ALL
 				(
 					-- Expired auctions
-					SELECT a.auction_id, a.bidding_ends_at as sort_time, 2 as sort_group
+					SELECT a.{$id_column} AS auction_id, a.bidding_ends_at as sort_time, 2 as sort_group
 					FROM {$auctions_table} a
-					INNER JOIN {$wpdb->posts} p ON a.auction_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON a.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE a.bidding_status = 30
 						AND a.bidding_ends_at <= UNIX_TIMESTAMP()
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY a.bidding_ends_at DESC, a.auction_id ASC
+					ORDER BY a.bidding_ends_at DESC, a.{$id_column} ASC
 					LIMIT %d
 				)";
 				$expired_args     = array( $ttid, $fetch_per_group );
@@ -541,19 +565,20 @@ class Query_Orderer {
 			FROM (
 				(
 					-- Active auctions (running + upcoming)
-					SELECT a.auction_id, a.bidding_ends_at as sort_time, 1 as sort_group
+					SELECT a.{$id_column} AS auction_id, a.bidding_ends_at as sort_time, 1 as sort_group
 					FROM {$auctions_table} a
-					INNER JOIN {$wpdb->posts} p ON a.auction_id = p.ID
+					INNER JOIN {$wpdb->posts} p ON a.{$id_column} = p.ID
 					INNER JOIN {$wpdb->term_relationships} tr ON p.ID = tr.object_id AND tr.term_taxonomy_id = %d
 					WHERE a.bidding_status IN (10, 20)
 						AND (
 							(a.bidding_status = 10 AND a.bidding_starts_at <= UNIX_TIMESTAMP() AND a.bidding_ends_at > UNIX_TIMESTAMP())
 							OR (a.bidding_status = 20 AND a.bidding_starts_at > UNIX_TIMESTAMP())
 						)
+						{$active_floor}
 						AND p.post_status = 'publish'
 						AND p.post_type = 'product'
 						{$where_conditions}
-					ORDER BY a.bidding_ends_at ASC, a.auction_id ASC
+					ORDER BY a.bidding_ends_at ASC, {$sort_key}a.{$id_column} ASC
 					LIMIT %d
 				)
 				{$expired_subquery}
@@ -586,13 +611,49 @@ class Query_Orderer {
 	}
 
 	/**
-	 * Build WHERE conditions from WP_Query filters.
+	 * Resolve the query's category/tag clauses into a term index plan.
 	 *
 	 * @param WP_Query $query The WP_Query instance.
-	 * @param string   $type Either 'items' or 'auctions'.
+	 * @param string   $type  Either 'items' or 'auctions'.
+	 * @param string   $alias Alias of the HPS table in the surrounding query (defaults per type).
+	 * @return array{driven: bool, conditions: array<string>, id_column: string} Plan; `driven` means the
+	 *         index table replaces the HPS table in the FROM clause.
+	 */
+	private function get_term_plan( WP_Query $query, string $type, string $alias = '' ): array {
+		$is_items  = 'items' === $type;
+		$id_column = $is_items ? 'item_id' : 'auction_id';
+		$alias     = '' !== $alias ? $alias : ( $is_items ? 'i' : 'a' );
+
+		$filters = Term_Index_Query::resolve_filters( $query->get( 'tax_query' ) );
+		if ( empty( $filters ) ) {
+			return array(
+				'driven'     => false,
+				'conditions' => array(),
+				'id_column'  => $id_column,
+			);
+		}
+
+		// The index carries no parent-auction column, so a post_parent filter keeps the HPS table in front.
+		$allow_driver = ! ( $is_items && (int) $query->get( 'post_parent' ) > 0 );
+
+		return Term_Index_Query::build_plan(
+			$filters,
+			$is_items ? Database_Term_Index::KIND_ITEM : Database_Term_Index::KIND_AUCTION,
+			$alias,
+			$id_column,
+			$allow_driver
+		);
+	}
+
+	/**
+	 * Build WHERE conditions from WP_Query filters.
+	 *
+	 * @param WP_Query   $query     The WP_Query instance.
+	 * @param string     $type      Either 'items' or 'auctions'.
+	 * @param array|null $term_plan Plan from get_term_plan(), computed when omitted.
 	 * @return string SQL WHERE conditions.
 	 */
-	private function build_where_conditions( WP_Query $query, string $type ): string {
+	private function build_where_conditions( WP_Query $query, string $type, ?array $term_plan = null ): string {
 		global $wpdb;
 
 		$conditions  = array();
@@ -607,18 +668,12 @@ class Query_Orderer {
 			}
 		}
 
-		// Handle location filters (using table columns, not taxonomy).
-		// Location is stored in custom tables, so we can filter directly.
-		$tax_query = $query->get( 'tax_query' );
-		if ( ! empty( $tax_query ) && is_array( $tax_query ) ) {
-			foreach ( $tax_query as $tax ) {
-				if ( isset( $tax['taxonomy'] ) && 'aucteeno-location' === $tax['taxonomy'] ) {
-					// Location filtering via taxonomy - would need additional joins.
-					// For now, skip location taxonomy filtering in custom SQL.
-					// This will be handled by WP_Query's tax_query after our custom ordering.
-					continue;
-				}
-			}
+		// Category and tag clauses resolve against the term index (see get_term_plan()).
+		// Location is stored in custom tables, but its taxonomy clause is still left to
+		// WP_Query's tax_query after our custom ordering.
+		$term_plan = $term_plan ?? $this->get_term_plan( $query, $type );
+		foreach ( $term_plan['conditions'] as $term_condition ) {
+			$conditions[] = $term_condition;
 		}
 
 		// Handle search.
@@ -661,7 +716,13 @@ class Query_Orderer {
 			$ttid       = $this->get_product_type_ttid( Product_Auction::PRODUCT_TYPE );
 		}
 
-		$where_conditions = $this->build_where_conditions( $query, $order_type );
+		$term_plan = $this->get_term_plan( $query, 'items' === $order_type ? 'items' : 'auctions', 't' );
+		if ( $term_plan['driven'] ) {
+			$table_name = Database_Term_Index::get_table_name();
+		}
+		$id_column = $term_plan['id_column'];
+
+		$where_conditions = $this->build_where_conditions( $query, $order_type, $term_plan );
 		$include_expired  = (bool) $query->get( 'aucteeno_include_expired' );
 		$expired_branch   = $include_expired
 			? 'OR (t.bidding_status = 30 AND t.bidding_ends_at <= UNIX_TIMESTAMP())'
