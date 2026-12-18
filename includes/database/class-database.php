@@ -29,7 +29,7 @@ class Database {
 	 *
 	 * @var string
 	 */
-	private const string CURRENT_DB_VERSION = '1.0.0';
+	private const string CURRENT_DB_VERSION = '1.1.0';
 
 	/**
 	 * Get database version.
@@ -74,6 +74,9 @@ class Database {
 
 		// Create items table.
 		Database_Items::create_table();
+
+		// Create category/tag term index table (1.1.0).
+		Database_Term_Index::create_table();
 
 		// Update database version.
 		self::update_db_version( self::CURRENT_DB_VERSION );
