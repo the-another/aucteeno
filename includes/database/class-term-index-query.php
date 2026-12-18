@@ -47,17 +47,21 @@ class Term_Index_Query {
 				continue;
 			}
 
-			$operator = isset( $clause['operator'] ) ? strtoupper( (string) $clause['operator'] ) : 'IN';
+			$operator = ( isset( $clause['operator'] ) && is_string( $clause['operator'] ) ) ? strtoupper( $clause['operator'] ) : 'IN';
 			if ( ! in_array( $operator, array( 'IN', 'NOT IN', 'AND' ), true ) ) {
 				// EXISTS / NOT EXISTS / unknown operators: leave to WP_Query.
 				continue;
 			}
 
-			$field = isset( $clause['field'] ) ? (string) $clause['field'] : 'term_id';
+			$field = ( isset( $clause['field'] ) && is_string( $clause['field'] ) ) ? $clause['field'] : 'term_id';
 			$terms = isset( $clause['terms'] ) ? (array) $clause['terms'] : array();
 
 			$term_ids = array();
 			foreach ( $terms as $term_value ) {
+				if ( ! is_scalar( $term_value ) ) {
+					continue;
+				}
+
 				$term_id = self::resolve_term_id( (string) $clause['taxonomy'], $field, $term_value );
 				if ( $term_id > 0 ) {
 					$term_ids[] = $term_id;

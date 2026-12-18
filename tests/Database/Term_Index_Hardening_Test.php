@@ -48,6 +48,17 @@ class Term_Index_Hardening_Test extends TestCase {
 		$this->assertSame( array(), $filters );
 	}
 
+	public function test_ResolveFilters_ArrayFieldOrOperator_DoesNotWarnAndFallsBackToDefaults(): void {
+		$filters = Term_Index_Query::resolve_filters(
+			array(
+				array( 'taxonomy' => 'aucteeno-category', 'field' => array( 'slug' ), 'operator' => array( 'NOT IN' ), 'terms' => array( 7, array( 8 ) ) ),
+			)
+		);
+
+		$this->assertSame( array( 7 ), $filters[0]['term_ids'], 'field falls back to term_id; the nested term is skipped.' );
+		$this->assertSame( 'IN', $filters[0]['operator'] );
+	}
+
 	public function test_ScheduleTermResync_SkipsWhenAnIdenticalActionIsPending(): void {
 		Functions\when( 'as_get_scheduled_actions' )->justReturn( array( 7 ) );
 		Functions\expect( 'as_enqueue_async_action' )->never();

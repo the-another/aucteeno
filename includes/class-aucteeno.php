@@ -468,6 +468,15 @@ class Aucteeno {
 			true // Singleton.
 		);
 
+		$this->container->register(
+			'term_write_guard',
+			function ( Container $c ) {
+				return new Services\Term_Write_Guard( $c->get_hook_manager() );
+			},
+			true // Singleton.
+		);
+
+		$this->container->get( 'term_write_guard' )->init();
 		$this->container->get( 'term_index_sync' )->init();
 		$this->container->get( 'term_index_rebuilder' )->init();
 
