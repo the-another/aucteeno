@@ -146,6 +146,12 @@ class Nexus_Taxonomy_Security_Test extends TestCase {
 		Functions\when( 'is_wp_error' )->alias( fn( $thing ) => $thing instanceof \WP_Error );
 		Functions\when( 'sanitize_title' )->returnArg();
 		Functions\when( 'get_terms' )->justReturn( array( 12, 40 ) );
+		// Other tests may already have defined wc_get_logger (function_exists is order dependent), so stub it.
+		Functions\when( 'wc_get_logger' )->justReturn(
+			new class() {
+				public function error( $message, $context = array() ): void {}
+			}
+		);
 		Functions\expect( 'wp_update_term' )->never();
 		Functions\expect( 'wp_insert_term' )->never();
 
