@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.10.2
+Stable tag: 1.11.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,14 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.11.0 - 2026-12-18 =
+* New: `aucteeno-category` and `aucteeno-tag` taxonomies on auctions and items, mirroring the categories and tags in Nexus (#43)
+* New: `aucteeno_term_index` table that indexes which terms each auction and item carries, with `wp aucteeno term-index rebuild` and `wp aucteeno term-index status` to rebuild it and check its state
+* Improved: Category and tag filtering is now answered from the term index instead of slow taxonomy joins
+* Security: The mirrored terms can only be written by the Nexus sync; creating, editing or deleting them, and the related capabilities, are restricted to shop managers
+* Chore: Database version 1.0.0 -> 1.1.0 migration creates the index table, guarded by a lock so concurrent requests cannot run it twice
+* Chore: Uninstalling the plugin now also removes the term index table
 
 = 1.10.2 - 2026-12-16 =
 * Fix: The query loop's infinite-scroll loading indicator no longer overflows its container (it was 64px wider than the list), which gave pages a horizontal scrollbar while it was visible (#40)
