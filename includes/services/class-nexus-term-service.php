@@ -94,16 +94,18 @@ class Nexus_Term_Service {
 	}
 
 	/**
-	 * Find a term by its Nexus identity meta.
+	 * Find the terms carrying a Nexus identity, lowest term ID first.
+	 *
+	 * Two rows are enough to tell a clash from a hit.
 	 *
 	 * @param string $taxonomy Taxonomy slug.
 	 * @param string $meta_key Identity meta key.
 	 * @param string $identity Identity value.
-	 * @return int Term ID, 0 when none.
+	 * @return array<int> Up to two term IDs.
 	 */
-	private static function find_term_id( string $taxonomy, string $meta_key, string $identity ): int {
+	private static function find_term_ids( string $taxonomy, string $meta_key, string $identity ): array {
 		if ( '' === $identity ) {
-			return 0;
+			return array();
 		}
 
 		$term_ids = get_terms(
@@ -111,7 +113,9 @@ class Nexus_Term_Service {
 				'taxonomy'   => $taxonomy,
 				'hide_empty' => false,
 				'fields'     => 'ids',
-				'number'     => 1,
+				'number'     => 2,
+				'orderby'    => 'term_id',
+				'order'      => 'ASC',
 				'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Indexed term meta lookup on a small taxonomy.
 					array(
 						'key'   => $meta_key,
@@ -122,10 +126,24 @@ class Nexus_Term_Service {
 		);
 
 		if ( is_wp_error( $term_ids ) || empty( $term_ids ) ) {
-			return 0;
+			return array();
 		}
 
-		return (int) reset( $term_ids );
+		return array_map( 'intval', array_values( $term_ids ) );
+	}
+
+	/**
+	 * Find a term by its Nexus identity meta (the lowest term ID when several carry it).
+	 *
+	 * @param string $taxonomy Taxonomy slug.
+	 * @param string $meta_key Identity meta key.
+	 * @param string $identity Identity value.
+	 * @return int Term ID, 0 when none.
+	 */
+	private static function find_term_id( string $taxonomy, string $meta_key, string $identity ): int {
+		$term_ids = self::find_term_ids( $taxonomy, $meta_key, $identity );
+
+		return empty( $term_ids ) ? 0 : $term_ids[0];
 	}
 
 	/**
@@ -145,7 +163,21 @@ class Nexus_Term_Service {
 			'parent' => $parent_id,
 		);
 
-		$term_id = self::find_term_id( $taxonomy, $meta_key, $identity );
+		$found = self::find_term_ids( $taxonomy, $meta_key, $identity );
+
+		if ( count( $found ) > 1 ) {
+			// Two terms claim one Nexus identity: refuse to guess which is real.
+			if ( function_exists( 'wc_get_logger' ) ) {
+				wc_get_logger()->error(
+					sprintf( 'Terms %d and %d both carry %s=%s in %s; not syncing it.', $found[0], $found[1], $meta_key, $identity, $taxonomy ),
+					array( 'source' => 'aucteeno-term-index' )
+				);
+			}
+
+			return new WP_Error( 'aucteeno_duplicate_nexus_identity', 'More than one term carries this Nexus identity.' );
+		}
+
+		$term_id = $found[0] ?? 0;
 
 		if ( $term_id > 0 ) {
 			$args['name'] = $label;

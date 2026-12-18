@@ -54,6 +54,24 @@ class Term_Count_Provider_Test extends TestCase {
 		);
 	}
 
+	public function test_GetCounts_UnknownTerm_IsZeroAndNeverCached(): void {
+		Functions\when( 'get_transient' )->justReturn( false );
+		Functions\when( 'get_term' )->justReturn( null );
+		Functions\when( 'is_wp_error' )->justReturn( false );
+		Functions\expect( 'set_transient' )->never();
+
+		$provider = new Term_Count_Provider();
+
+		$this->assertSame(
+			array(
+				'running'  => 0,
+				'upcoming' => 0,
+			),
+			$provider->get_counts( 987654, 2 )
+		);
+		$this->assertSame( array(), $provider->get_counts_by_country( 987654, 2 ) );
+	}
+
 	public function test_GetCountsByCountry_ReturnsTheCachedValueWithoutQuerying(): void {
 		Functions\when( 'get_transient' )->justReturn( array( 'US' => 3 ) );
 

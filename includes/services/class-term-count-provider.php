@@ -62,6 +62,15 @@ class Term_Count_Provider {
 			}
 		}
 
+		$term = get_term( $term_id );
+		if ( ! $term || is_wp_error( $term ) ) {
+			// Unknown term: answer zero and never cache it (a URL could otherwise fill the cache).
+			return array(
+				'running'  => 0,
+				'upcoming' => 0,
+			);
+		}
+
 		global $wpdb;
 		$index_table = Database_Term_Index::get_table_name();
 
@@ -117,6 +126,12 @@ class Term_Count_Provider {
 			if ( is_array( $cached ) ) {
 				return $cached;
 			}
+		}
+
+		$term = get_term( $term_id );
+		if ( ! $term || is_wp_error( $term ) ) {
+			// Unknown term: answer zero and never cache it (a URL could otherwise fill the cache).
+			return array();
 		}
 
 		global $wpdb;

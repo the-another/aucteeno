@@ -119,6 +119,7 @@ class Term_Index_Sync_Hooks_Test extends TestCase {
 		$sync->on_edit_terms( 21, 'aucteeno-category' );
 
 		Functions\when( 'get_term' )->justReturn( (object) array( 'parent' => 4 ) );
+		Functions\when( 'as_get_scheduled_actions' )->justReturn( array() );
 		Functions\expect( 'as_enqueue_async_action' )->once()->with( Term_Index_Sync::RESYNC_TERM_ACTION, array( 21, 0 ), 'aucteeno-term-index' );
 		$sync->on_edited_term( 21, 121, 'aucteeno-category' );
 		$this->addToAssertionCount( 1 );

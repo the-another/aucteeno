@@ -61,6 +61,15 @@ class Taxonomy_Category {
 			'query_var'         => true,
 			'rewrite'           => array( 'slug' => self::TAXONOMY ),
 			'show_in_rest'      => true,
+			// Dokan vendors hold manage_categories and edit_posts; the terms mirror Nexus,
+			// so only shop managers and admins may change them. Assigning stays open to
+			// anyone who can edit products. The sync plugin writes terms programmatically.
+			'capabilities'      => array(
+				'manage_terms' => 'manage_woocommerce',
+				'edit_terms'   => 'manage_woocommerce',
+				'delete_terms' => 'manage_woocommerce',
+				'assign_terms' => 'edit_products',
+			),
 		);
 
 		register_taxonomy( self::TAXONOMY, array( 'product' ), $args );
@@ -69,10 +78,28 @@ class Taxonomy_Category {
 			self::TAXONOMY,
 			self::META_NEXUS_ID,
 			array(
-				'type'         => 'string',
-				'single'       => true,
-				'show_in_rest' => true,
+				'type'              => 'string',
+				'single'            => true,
+				'show_in_rest'      => true,
+				'sanitize_callback' => 'sanitize_text_field',
+				'auth_callback'     => array( self::class, 'can_edit_identity' ),
 			)
 		);
+	}
+
+	/**
+	 * Only shop managers and admins may write the Nexus identity meta, so a low
+	 * credential cannot claim another term's Nexus id.
+	 *
+	 * @param bool   $allowed  Whether the user may edit the meta.
+	 * @param string $meta_key Meta key (unused).
+	 * @param int    $object_id Term ID (unused).
+	 * @param int    $user_id   User ID.
+	 * @return bool
+	 */
+	public static function can_edit_identity( $allowed, $meta_key = '', $object_id = 0, $user_id = 0 ): bool {
+		unset( $allowed, $meta_key, $object_id );
+
+		return user_can( (int) $user_id, 'manage_woocommerce' ); // phpcs:ignore WordPress.WP.Capabilities.Unknown -- WooCommerce capability.
 	}
 }

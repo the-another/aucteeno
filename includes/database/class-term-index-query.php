@@ -43,7 +43,7 @@ class Term_Index_Query {
 		$filters = array();
 
 		foreach ( $tax_query as $clause ) {
-			if ( ! is_array( $clause ) || ! isset( $clause['taxonomy'] ) || ! isset( $indexed[ $clause['taxonomy'] ] ) ) {
+			if ( ! is_array( $clause ) || ! isset( $clause['taxonomy'] ) || ! is_string( $clause['taxonomy'] ) || ! isset( $indexed[ $clause['taxonomy'] ] ) ) {
 				continue;
 			}
 
@@ -93,9 +93,13 @@ class Term_Index_Query {
 	 */
 	private static function resolve_term_id( string $taxonomy, string $field, $value ): int {
 		if ( 'term_id' === $field ) {
-			return absint( $value );
+			// Not absint(): -5 must not become 5 (it would flip a NOT IN onto another term).
+			return ( is_numeric( $value ) && (int) $value > 0 ) ? (int) $value : 0;
 		}
 
+		// Each slug or name is its own get_term_by() lookup. When a consumer feeds URL
+		// input here, cap the number of terms and resolve them in one
+		// get_terms( array( 'slug' => ... ) ) call instead.
 		$term = get_term_by( $field, $value, $taxonomy );
 
 		return ( $term && ! is_wp_error( $term ) ) ? (int) $term->term_id : 0;

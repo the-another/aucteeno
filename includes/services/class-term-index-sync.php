@@ -242,6 +242,23 @@ class Term_Index_Sync {
 	 * @return void
 	 */
 	public static function schedule_term_resync( int $term_id, int $after_object_id ): void {
+		// Pending-only (a running action counts as scheduled), so a reparent loop queues one job per cursor.
+		$args    = array( $term_id, $after_object_id );
+		$pending = as_get_scheduled_actions(
+			array(
+				'hook'     => self::RESYNC_TERM_ACTION,
+				'args'     => $args,
+				'group'    => self::ACTION_GROUP,
+				'status'   => 'pending',
+				'per_page' => 1,
+			),
+			'ids'
+		);
+
+		if ( ! empty( $pending ) ) {
+			return;
+		}
+
 		as_enqueue_async_action(
 			self::RESYNC_TERM_ACTION,
 			array( $term_id, $after_object_id ),

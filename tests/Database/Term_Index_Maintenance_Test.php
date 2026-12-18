@@ -291,6 +291,8 @@ class Term_Index_Maintenance_Test extends Term_Index_Db_Test_Case {
 			$this->setTerms( $id, self::CATEGORY, array( 11 ) );
 		}
 
+		Functions\when( 'get_term' )->justReturn( (object) array( 'term_id' => 10 ) );
+		Functions\when( 'is_wp_error' )->justReturn( false );
 		$provider = new Term_Count_Provider();
 
 		$this->assertSame( array( 'running' => 2, 'upcoming' => 1 ), $provider->get_counts( 10, Database_Term_Index::KIND_ITEM ), 'The root counts its child.' );

@@ -25,6 +25,20 @@ class Database {
 	private const string DB_VERSION_OPTION = 'aucteeno_db_version';
 
 	/**
+	 * Option used as a migration lock.
+	 *
+	 * @var string
+	 */
+	private const string MIGRATE_LOCK_OPTION = 'aucteeno_db_migrating';
+
+	/**
+	 * Seconds after which a migration lock is considered stale.
+	 *
+	 * @var int
+	 */
+	private const int MIGRATE_LOCK_TTL = 300;
+
+	/**
 	 * Current database version.
 	 *
 	 * @var string
@@ -88,8 +102,25 @@ class Database {
 	 * @return void
 	 */
 	public static function maybe_migrate(): void {
-		if ( self::needs_update() ) {
+		if ( ! self::needs_update() ) {
+			return;
+		}
+
+		// add_option() is atomic (unique option_name), so concurrent first requests
+		// cannot all run dbDelta; a stale lock from a crashed run expires.
+		$locked_at = (int) get_option( self::MIGRATE_LOCK_OPTION, 0 );
+		if ( $locked_at > 0 && ( time() - $locked_at ) > self::MIGRATE_LOCK_TTL ) {
+			delete_option( self::MIGRATE_LOCK_OPTION );
+		}
+
+		if ( ! add_option( self::MIGRATE_LOCK_OPTION, time(), '', false ) ) {
+			return;
+		}
+
+		try {
 			self::create_tables();
+		} finally {
+			delete_option( self::MIGRATE_LOCK_OPTION );
 		}
 	}
 }
