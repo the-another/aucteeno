@@ -1109,6 +1109,17 @@ class Database_Items {
 		$result = $wpdb->query( $sql );
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 
+		if ( false !== $result ) {
+			/**
+			 * Fires after a bulk HPS bidding_status update, so the term index follows.
+			 *
+			 * @param int        $object_kind Database_Term_Index::KIND_*.
+			 * @param array<int> $object_ids  Product IDs updated.
+			 * @param int        $new_status  New bidding status.
+			 */
+			do_action( 'aucteeno_hps_status_updated', Database_Term_Index::KIND_ITEM, $item_ids, $new_status );
+		}
+
 		return false !== $result;
 	}
 

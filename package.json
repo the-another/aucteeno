@@ -60,6 +60,7 @@
     "!blocks/**/editor.scss",
     "dist",
     "includes/**",
+    "uninstall.php",
     "languages",
     "templates/**",
     "vendor/autoload.php",

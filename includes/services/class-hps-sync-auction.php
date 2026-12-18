@@ -11,6 +11,7 @@
 namespace The_Another\Plugin\Aucteeno\Services;
 
 use The_Another\Plugin\Aucteeno\Database\Database_Auctions;
+use The_Another\Plugin\Aucteeno\Database\Database_Term_Index;
 use The_Another\Plugin\Aucteeno\Helpers\Bidding_Status_Mapper;
 use The_Another\Plugin\Aucteeno\Product_Types\Product_Auction;
 
@@ -65,7 +66,7 @@ class HPS_Sync_Auction {
 				array( '%d' )
 			);
 
-			return false !== $result;
+			$synced = false !== $result;
 		} else {
 			// Insert new record.
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
@@ -75,8 +76,20 @@ class HPS_Sync_Auction {
 				array( '%d', '%d', '%d', '%d', '%d', '%s', '%s', '%s', '%f', '%f' )
 			);
 
-			return false !== $result;
+			$synced = false !== $result;
 		}
+
+		if ( $synced ) {
+			/**
+			 * Fires after an auction's HPS row was inserted or updated.
+			 *
+			 * @param int $object_kind Database_Term_Index::KIND_AUCTION.
+			 * @param int $product_id  Auction product ID.
+			 */
+			do_action( 'aucteeno_hps_row_synced', Database_Term_Index::KIND_AUCTION, $product_id );
+		}
+
+		return $synced;
 	}
 
 	/**
@@ -95,6 +108,16 @@ class HPS_Sync_Auction {
 			array( 'auction_id' => $product_id ),
 			array( '%d' )
 		);
+
+		if ( false !== $result ) {
+			/**
+			 * Fires after an auction's HPS row was removed (trash or permanent delete).
+			 *
+			 * @param int $object_kind Database_Term_Index::KIND_AUCTION.
+			 * @param int $product_id  Auction product ID.
+			 */
+			do_action( 'aucteeno_hps_row_deleted', Database_Term_Index::KIND_AUCTION, $product_id );
+		}
 
 		return false !== $result;
 	}
