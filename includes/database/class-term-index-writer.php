@@ -20,7 +20,9 @@ namespace The_Another\Plugin\Aucteeno\Database;
  * is by construction "what a rebuild would produce" for every product the
  * hooks have visited.
  *
- * A product with no HPS row has no index rows; the index mirrors the HPS tables.
+ * A product with no HPS row, or one that is not published (trashed, draft, ...),
+ * has no index rows. WordPress re-runs save_post after wp_trash_post, which re-creates
+ * the HPS row of a trashed product, so the index decides on post_status itself.
  */
 class Term_Index_Writer {
 
@@ -144,6 +146,7 @@ class Term_Index_Writer {
 					1, h.bidding_status, h.bidding_starts_at, h.bidding_ends_at, {$sort_key},
 					h.user_id, h.location_country, h.location_subdivision
 				FROM {$hps_table} h
+				INNER JOIN {$wpdb->posts} p ON p.ID = h.{$id_column} AND p.post_status = 'publish'
 				INNER JOIN {$wpdb->term_relationships} tr ON tr.object_id = h.{$id_column}
 				INNER JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
 				WHERE h.{$id_column} BETWEEN %d AND %d

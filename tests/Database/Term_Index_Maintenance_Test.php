@@ -185,6 +185,61 @@ class Term_Index_Maintenance_Test extends Term_Index_Db_Test_Case {
 		$this->assertSame( array( '10:0', '11:1' ), $this->rowsOf( 101 ) );
 	}
 
+	public function test_Trash_FollowingRealHookOrder_LeavesNoRowsEvenThoughSaveRecreatesTheHpsRow(): void {
+		$this->addProduct( 2, 100 );
+		$this->setTerms( 100, self::CATEGORY, array( 11 ) );
+		$this->setTerms( 100, self::TAG, array( 30 ) );
+
+		// wp_trash_post: HPS_Sync_Handler::delete_on_trash fires first (HPS + index rows removed) ...
+		$this->db->query( 'DELETE FROM wp_aucteeno_items WHERE item_id = 100' );
+		$this->sync->on_hps_row_deleted( 2, 100 );
+		$this->assertSame( array(), $this->rowsOf( 100 ) );
+
+		// ... then WordPress sets post_status = trash through wp_update_post, and save_post
+		// makes sync_on_save re-create the HPS row of the trashed product.
+		$this->db->query( 'UPDATE wp_posts SET post_status = "trash" WHERE ID = 100' );
+		$this->db->query( 'INSERT INTO wp_aucteeno_items (item_id, auction_id, user_id, bidding_status) VALUES (100, 1, 7, 10)' );
+		$this->sync->on_hps_row_synced( 2, 100 );
+
+		$this->assertSame( array(), $this->rowsOf( 100 ), 'A trashed product never holds index rows.' );
+
+		// Terms touched while it sits in the trash do not bring them back either.
+		$this->setTerms( 100, self::CATEGORY, array( 12 ) );
+		$this->assertSame( array(), $this->rowsOf( 100 ) );
+	}
+
+	public function test_PostStatus_OnlyPublishedProductsAreIndexedAndPublishingRestoresRows(): void {
+		$this->addProduct( 2, 100 );
+		$this->addProduct( 2, 101 );
+		$this->db->query( 'UPDATE wp_posts SET post_status = "draft" WHERE ID = 101' );
+		$this->setTerms( 100, self::CATEGORY, array( 11 ) );
+		$this->setTerms( 101, self::CATEGORY, array( 11 ) );
+
+		$this->assertSame( array( '10:0', '11:1' ), $this->rowsOf( 100 ) );
+		$this->assertSame( array(), $this->rowsOf( 101 ), 'A draft is not indexed.' );
+
+		$this->db->query( 'UPDATE wp_posts SET post_status = "publish" WHERE ID = 101' );
+		$this->sync->on_hps_row_synced( 2, 101 );
+		$this->assertSame( array( '10:0', '11:1' ), $this->rowsOf( 101 ) );
+	}
+
+	public function test_Rebuild_SkipsUnpublishedProducts(): void {
+		$this->addProduct( 2, 100 );
+		$this->addProduct( 2, 101 );
+		$this->setTerms( 100, self::CATEGORY, array( 11 ) );
+		$this->setTerms( 101, self::CATEGORY, array( 11 ) );
+		$this->db->query( 'UPDATE wp_posts SET post_status = "trash" WHERE ID = 101' );
+
+		$rebuilder = new Term_Index_Rebuilder( new Hook_Manager() );
+		$rebuilder->start( 10, true );
+		do {
+			$state = $rebuilder->process_batch();
+		} while ( 'done' !== $state['phase'] );
+
+		$this->assertSame( array( '10:0', '11:1' ), $this->rowsOf( 100 ) );
+		$this->assertSame( array(), $this->rowsOf( 101 ) );
+	}
+
 	public function test_Untrash_RestoresRowsFromTermRelationships(): void {
 		$this->addProduct( 2, 100 );
 		$this->setTerms( 100, self::CATEGORY, array( 11 ) );

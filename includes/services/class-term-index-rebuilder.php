@@ -121,12 +121,26 @@ class Term_Index_Rebuilder {
 	}
 
 	/**
-	 * Queue the next batch unless one is already pending.
+	 * Queue the next batch unless one is already *pending*.
+	 *
+	 * `as_has_scheduled_action()` also counts the action that is running right now,
+	 * so a batch chaining its successor through it would never queue anything. Only
+	 * pending actions are looked at here.
 	 *
 	 * @return void
 	 */
 	public function enqueue_next(): void {
-		if ( ! as_has_scheduled_action( self::ACTION_HOOK, array(), self::ACTION_GROUP ) ) {
+		$pending = as_get_scheduled_actions(
+			array(
+				'hook'     => self::ACTION_HOOK,
+				'group'    => self::ACTION_GROUP,
+				'status'   => 'pending',
+				'per_page' => 1,
+			),
+			'ids'
+		);
+
+		if ( empty( $pending ) ) {
 			as_enqueue_async_action( self::ACTION_HOOK, array(), self::ACTION_GROUP );
 		}
 	}

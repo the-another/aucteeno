@@ -60,7 +60,7 @@ abstract class Term_Index_Db_Test_Case extends TestCase {
 		Functions\when( 'is_admin' )->justReturn( false );
 		Functions\when( 'wp_cache_get' )->justReturn( false );
 		Functions\when( 'wp_cache_set' )->justReturn( true );
-		Functions\when( 'as_has_scheduled_action' )->justReturn( true );
+		Functions\when( 'as_get_scheduled_actions' )->justReturn( array( 1 ) );
 		Functions\when( 'as_enqueue_async_action' )->justReturn( 1 );
 
 		$GLOBALS['wpdb'] = $this->db = new Mysqli_Wpdb( $dsn );
