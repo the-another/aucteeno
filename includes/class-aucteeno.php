@@ -108,6 +108,9 @@ class Aucteeno {
 
 		// Register salebill accordion services.
 		$this->register_salebill_services();
+
+		// Register the category/tag term index services.
+		$this->register_term_index_services();
 	}
 
 	/**
@@ -142,6 +145,8 @@ class Aucteeno {
 		Taxonomies\Taxonomy_Auction_Type::register();
 		Taxonomies\Taxonomy_Location::register();
 		Taxonomies\Taxonomy_Auction_Bidding_Status::register();
+		Taxonomies\Taxonomy_Category::register();
+		Taxonomies\Taxonomy_Tag::register();
 	}
 
 	/**
@@ -430,6 +435,54 @@ class Aucteeno {
 			},
 			true // Singleton.
 		);
+	}
+
+	/**
+	 * Register the term index maintenance, rebuild, count and CLI services.
+	 *
+	 * @throws Exception If a service cannot be registered or retrieved from the container.
+	 * @since TBD
+	 */
+	private function register_term_index_services(): void {
+		$this->container->register(
+			'term_index_sync',
+			function ( Container $c ) {
+				return new Services\Term_Index_Sync( $c->get_hook_manager() );
+			},
+			true // Singleton.
+		);
+
+		$this->container->register(
+			'term_index_rebuilder',
+			function ( Container $c ) {
+				return new Services\Term_Index_Rebuilder( $c->get_hook_manager() );
+			},
+			true // Singleton.
+		);
+
+		$this->container->register(
+			'term_count_provider',
+			function () {
+				return new Services\Term_Count_Provider();
+			},
+			true // Singleton.
+		);
+
+		$this->container->register(
+			'term_write_guard',
+			function ( Container $c ) {
+				return new Services\Term_Write_Guard( $c->get_hook_manager() );
+			},
+			true // Singleton.
+		);
+
+		$this->container->get( 'term_write_guard' )->init();
+		$this->container->get( 'term_index_sync' )->init();
+		$this->container->get( 'term_index_rebuilder' )->init();
+
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'aucteeno term-index', CLI\Term_Index_Command::class );
+		}
 	}
 
 	/**

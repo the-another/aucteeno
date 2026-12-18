@@ -1,6 +1,6 @@
 {
   "name": "aucteeno",
-  "version": "1.10.2",
+  "version": "1.11.0",
   "description": "Aucteeno WordPress Plugin - Gutenberg Blocks",
   "private": true,
   "scripts": {
@@ -60,6 +60,7 @@
     "!blocks/**/editor.scss",
     "dist",
     "includes/**",
+    "uninstall.php",
     "languages",
     "templates/**",
     "vendor/autoload.php",
