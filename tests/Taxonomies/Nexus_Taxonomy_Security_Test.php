@@ -127,6 +127,14 @@ class Nexus_Taxonomy_Security_Test extends TestCase {
 		$this->assertFalse( Taxonomy_Tag::can_edit_identity( true, 'aucteeno_agid', 5, 2 ) );
 	}
 
+	public function test_IdentityMeta_BothKeysAreRegisteredIdenticallyForRest(): void {
+		$this->assertSame( $this->meta['aucteeno_agid']['type'], $this->meta['aucteeno_nexus_id']['type'] );
+		$this->assertSame( 'string', $this->meta['aucteeno_nexus_id']['type'] );
+		$this->assertTrue( $this->meta['aucteeno_nexus_id']['single'] );
+		$this->assertTrue( $this->meta['aucteeno_nexus_id']['show_in_rest'] );
+		$this->assertSame( $this->meta['aucteeno_agid']['auth_callback'][1], $this->meta['aucteeno_nexus_id']['auth_callback'][1] );
+	}
+
 	public function test_FindCategoryId_QueriesDeterministicallyAndReturnsTheLowestId(): void {
 		$query = array();
 		Functions\when( 'is_wp_error' )->justReturn( false );

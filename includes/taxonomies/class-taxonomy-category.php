@@ -74,6 +74,8 @@ class Taxonomy_Category {
 
 		register_taxonomy( self::TAXONOMY, array( 'product' ), $args );
 
+		// Registered exactly like the tag identity meta: string, single, show_in_rest,
+		// writable over REST by manage_woocommerce users only. Nothing here blanks it.
 		register_term_meta(
 			self::TAXONOMY,
 			self::META_NEXUS_ID,
