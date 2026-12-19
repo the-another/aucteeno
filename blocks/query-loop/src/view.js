@@ -31,6 +31,9 @@ async function fetchItems( context, page ) {
 	if ( context.country ) {
 		url.searchParams.set( 'country', context.country );
 	}
+	if ( context.termId ) {
+		url.searchParams.set( 'term_id', context.termId );
+	}
 	if ( context.subdivision ) {
 		url.searchParams.set( 'subdivision', context.subdivision );
 	}

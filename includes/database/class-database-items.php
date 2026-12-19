@@ -260,6 +260,10 @@ class Database_Items {
 			$base_where_clauses[] = 'p.post_title LIKE %s';
 		}
 
+		if ( ! empty( $args['term_id'] ) ) {
+			$base_where_clauses[] = Term_Index_Query::listing_condition( (int) $args['term_id'], Database_Term_Index::KIND_ITEM, 'i', 'item_id' );
+		}
+
 		$base_where_sql = ! empty( $base_where_clauses ) ? implode( ' AND ', $base_where_clauses ) : '1=1';
 
 		// Count via per-status queries for optimal index usage.
@@ -394,6 +398,10 @@ class Database_Items {
 			$base_where_clauses[] = 'p.post_title LIKE %s';
 		}
 
+		if ( ! empty( $args['term_id'] ) ) {
+			$base_where_clauses[] = Term_Index_Query::listing_condition( (int) $args['term_id'], Database_Term_Index::KIND_ITEM, 'i', 'item_id' );
+		}
+
 		$base_where_sql = ! empty( $base_where_clauses ) ? implode( ' AND ', $base_where_clauses ) : '1=1';
 
 		// Count via per-status queries for optimal index usage.
@@ -518,6 +526,10 @@ class Database_Items {
 		// Search filter (requires posts table join).
 		if ( ! empty( $args['search'] ) ) {
 			$base_where_clauses[] = 'p.post_title LIKE %s';
+		}
+
+		if ( ! empty( $args['term_id'] ) ) {
+			$base_where_clauses[] = Term_Index_Query::listing_condition( (int) $args['term_id'], Database_Term_Index::KIND_ITEM, 'i', 'item_id' );
 		}
 
 		$base_where_sql = ! empty( $base_where_clauses ) ? implode( ' AND ', $base_where_clauses ) : '1=1';
@@ -679,6 +691,10 @@ class Database_Items {
 		// Search filter (requires posts table join).
 		if ( ! empty( $args['search'] ) ) {
 			$base_where_clauses[] = 'p.post_title LIKE %s';
+		}
+
+		if ( ! empty( $args['term_id'] ) ) {
+			$base_where_clauses[] = Term_Index_Query::listing_condition( (int) $args['term_id'], Database_Term_Index::KIND_ITEM, 'i', 'item_id' );
 		}
 
 		$base_where_sql = ! empty( $base_where_clauses ) ? implode( ' AND ', $base_where_clauses ) : '1=1';

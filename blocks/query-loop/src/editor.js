@@ -345,6 +345,10 @@ function Edit( { attributes, setAttributes, context } ) {
 								value: 'status_ending_soon',
 							},
 							{
+								label: __( 'Running Longest', 'aucteeno' ),
+								value: 'ending_last',
+							},
+							{
 								label: __( 'Newest First', 'aucteeno' ),
 								value: 'newest',
 							},

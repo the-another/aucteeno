@@ -109,7 +109,7 @@ class REST_Controller extends WP_REST_Controller {
 							'description' => 'Sort order.',
 							'type'        => 'string',
 							'default'     => 'ending_soon',
-							'enum'        => array( 'ending_soon', 'status_ending_soon', 'newest', 'lot_number' ),
+							'enum'        => array( 'ending_soon', 'status_ending_soon', 'ending_last', 'newest', 'lot_number' ),
 						),
 						'format'          => array(
 							'description' => 'Response format: html (fragments), json (full data), or search_row (compact projection for search modal).',
@@ -553,6 +553,7 @@ class REST_Controller extends WP_REST_Controller {
 			'subdivision'     => $request->get_param( 'subdivision' ) ?? '',
 			'search'          => $request->get_param( 'search' ) ?? '',
 			'include_expired' => (bool) $request->get_param( 'include_expired' ),
+			'term_id'         => absint( $request->get_param( 'term_id' ) ),
 		);
 
 		// Add product IDs filter (comma-separated list from query param).
@@ -800,6 +801,7 @@ class REST_Controller extends WP_REST_Controller {
 			'auction_id'      => $request->get_param( 'auction_id' ) ?? 0,
 			'search'          => $request->get_param( 'search' ) ?? '',
 			'include_expired' => (bool) $request->get_param( 'include_expired' ),
+			'term_id'         => absint( $request->get_param( 'term_id' ) ),
 		);
 
 		// Add product IDs filter (comma-separated list from query param).

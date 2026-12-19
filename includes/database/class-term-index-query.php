@@ -176,6 +176,19 @@ class Term_Index_Query {
 	}
 
 	/**
+	 * Condition limiting a listing query to one term, its children included.
+	 *
+	 * @param int    $term_id   Term ID.
+	 * @param int    $kind      Object kind.
+	 * @param string $alias     HPS table alias.
+	 * @param string $id_column HPS product id column.
+	 * @return string SQL predicate, safe to place in a prepared statement.
+	 */
+	public static function listing_condition( int $term_id, int $kind, string $alias, string $id_column ): string {
+		return self::exists_sql( Database_Term_Index::get_table_name(), $alias, $id_column, $kind, array( absint( $term_id ) ), '', false );
+	}
+
+	/**
 	 * Build an EXISTS / NOT EXISTS probe on the index primary key.
 	 *
 	 * @param string     $index_table  Index table name.
