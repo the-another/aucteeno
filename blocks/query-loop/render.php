@@ -169,6 +169,15 @@ if ( $auction_id > 0 ) {
 $archive_location_country     = '';
 $archive_location_subdivision = '';
 
+$archive_term_id = 0;
+if ( is_tax( array( 'aucteeno-category', 'aucteeno-tag' ) ) ) {
+	$queried_object  = get_queried_object();
+	$archive_term_id = (int) ( $queried_object->term_id ?? 0 );
+}
+if ( $archive_term_id > 0 ) {
+	$query_args['term_id'] = $archive_term_id;
+}
+
 if ( is_tax( 'aucteeno-location' ) ) {
 	$queried_object = get_queried_object();
 	if ( $queried_object && isset( $queried_object->term_id ) ) {
@@ -357,6 +366,7 @@ $interactivity_context = array(
 	'country'        => $query_args['country'] ?? '',
 	'subdivision'    => $query_args['subdivision'] ?? '',
 	'search'         => $search_query,
+	'termId'         => $query_args['term_id'] ?? 0,
 	'infiniteScroll' => $infinite_scroll,
 	'infiniteScrollOffset' => $infinite_scroll_offset,
 	'updateUrl'      => $update_url,

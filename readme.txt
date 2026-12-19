@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.11.0
+Stable tag: 1.12.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,10 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.12.0 - 2026-12-19 =
+* Change: category pages are at /c/{slug}/ and tag pages at /t/{slug}/.
+* New: category and tag pages can list their own auctions, ordered by running longest.
 
 = 1.11.0 - 2026-12-18 =
 * New: `aucteeno-category` and `aucteeno-tag` taxonomies on auctions and items, mirroring the categories and tags in Nexus (#43)

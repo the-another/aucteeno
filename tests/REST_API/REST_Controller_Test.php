@@ -206,6 +206,7 @@ class REST_Controller_Test extends TestCase {
 	#[PreserveGlobalState( false )]
 	public function test_get_auctions_defaults_to_html_format(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_param' )
 			->with( 'format' )
 			->andReturn( null );
@@ -604,6 +605,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_create_auction_valid_data(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_json_params' )
 			->once()
 			->andReturn( array(
@@ -631,6 +633,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_create_auction_empty_data(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_json_params' )
 			->once()
 			->andReturn( array() );
@@ -652,6 +655,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_create_auction_gmt_datetime_format(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_json_params' )
 			->once()
 			->andReturn( array(
@@ -674,6 +678,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_create_auction_save_failure(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_json_params' )
 			->once()
 			->andReturn( array(
@@ -791,6 +796,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_auction_valid_data(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'offsetGet' )
 			->with( 'id' )
 			->andReturn( 123 );
@@ -830,6 +836,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_auction_not_found(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'offsetGet' )
 			->with( 'id' )
 			->andReturn( 999 );
@@ -852,6 +859,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_auction_partial_update(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'offsetGet' )
 			->with( 'id' )
 			->andReturn( 123 );
@@ -1167,6 +1175,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_create_item_requires_auction_id(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_json_params' )
 			->once()
 			->andReturn( array(
@@ -1191,6 +1200,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_create_item_valid_data(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'get_json_params' )
 			->once()
 			->andReturn( array(
@@ -1270,6 +1280,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_item_valid_data(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'offsetGet' )
 			->with( 'id' )
 			->andReturn( 456 );
@@ -1310,6 +1321,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_item_auction_id_change(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'offsetGet' )
 			->with( 'id' )
 			->andReturn( 456 );
@@ -1346,6 +1358,7 @@ class REST_Controller_Test extends TestCase {
 	 */
 	public function test_update_item_wrong_product_type(): void {
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		$request->shouldReceive( 'offsetGet' )
 			->with( 'id' )
 			->andReturn( 123 );
@@ -1838,6 +1851,7 @@ class REST_Controller_Test extends TestCase {
 		$params = array_merge( $defaults, $overrides );
 
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		foreach ( $params as $key => $value ) {
 			$request->shouldReceive( 'get_param' )
 				->with( $key )
@@ -1866,6 +1880,7 @@ class REST_Controller_Test extends TestCase {
 		$params = array_merge( $defaults, $overrides );
 
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		foreach ( $params as $key => $value ) {
 			$request->shouldReceive( 'get_param' )
 				->with( $key )
@@ -1901,6 +1916,7 @@ class REST_Controller_Test extends TestCase {
 		$params = array_merge( $defaults, $overrides );
 
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		foreach ( $params as $key => $value ) {
 			$request->shouldReceive( 'get_param' )
 				->with( $key )
@@ -1930,6 +1946,7 @@ class REST_Controller_Test extends TestCase {
 		$params = array_merge( $defaults, $overrides );
 
 		$request = Mockery::mock( WP_REST_Request::class );
+		$request->shouldReceive( 'get_param' )->with( 'term_id' )->andReturn( null )->byDefault();
 		foreach ( $params as $key => $value ) {
 			$request->shouldReceive( 'get_param' )
 				->with( $key )

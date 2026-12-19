@@ -109,6 +109,9 @@ class Aucteeno {
 		// Register salebill accordion services.
 		$this->register_salebill_services();
 
+		// Refresh the rewrite rules behind the category and tag archive URLs.
+		( new Permalinks\Term_Permalinks( $this->container->get_hook_manager() ) )->init();
+
 		// Register the category/tag term index services.
 		$this->register_term_index_services();
 	}

@@ -177,7 +177,7 @@ class Database_Auctions {
 		$page            = max( 1, absint( $args['page'] ) );
 		$per_page        = min( 50, max( 1, absint( $args['per_page'] ) ) );
 		$offset          = ( $page - 1 ) * $per_page;
-		$sort            = in_array( $args['sort'], array( 'ending_soon', 'status_ending_soon', 'newest' ), true ) ? $args['sort'] : 'ending_soon';
+		$sort            = in_array( $args['sort'], array( 'ending_soon', 'status_ending_soon', 'ending_last', 'newest' ), true ) ? $args['sort'] : 'ending_soon';
 
 		$table_name  = self::get_table_name();
 		$posts_table = $wpdb->posts;
@@ -200,6 +200,11 @@ class Database_Auctions {
 		if ( ! empty( $args['subdivision'] ) ) {
 			$base_where_clauses[] = 'a.location_subdivision = %s';
 			$where_values[]       = sanitize_text_field( $args['subdivision'] );
+		}
+
+		// Category or tag filter.
+		if ( ! empty( $args['term_id'] ) ) {
+			$base_where_clauses[] = Term_Index_Query::listing_condition( (int) $args['term_id'], Database_Term_Index::KIND_AUCTION, 'a', 'auction_id' );
 		}
 
 		// Search filter (requires posts table join which is already present).
@@ -237,6 +242,9 @@ class Database_Auctions {
 				$order_sql      = $wpdb->prepare( "FIELD(a.auction_id, $field_placeholders)", $product_ids ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		} elseif ( 'newest' === $sort ) {
 			$order_sql = 'p.post_date DESC, a.auction_id DESC';
+		} elseif ( 'ending_last' === $sort ) {
+			// Running first, then upcoming, then expired; latest closing first in each.
+			$order_sql = 'CASE a.bidding_status WHEN 10 THEN 1 WHEN 20 THEN 2 ELSE 3 END ASC, a.bidding_ends_at DESC, a.auction_id ASC';
 		} elseif ( 'status_ending_soon' === $sort ) {
 			// status_ending_soon: Running first (by ends_at ASC), then Upcoming (by starts_at ASC), then Expired (by ends_at DESC).
 			$order_sql = '

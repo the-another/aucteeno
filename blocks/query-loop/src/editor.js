@@ -344,6 +344,17 @@ function Edit( { attributes, setAttributes, context } ) {
 								label: __( 'By Status & Ending', 'aucteeno' ),
 								value: 'status_ending_soon',
 							},
+							...( queryType === 'auctions'
+								? [
+										{
+											label: __(
+												'Running Longest',
+												'aucteeno'
+											),
+											value: 'ending_last',
+										},
+								  ]
+								: [] ),
 							{
 								label: __( 'Newest First', 'aucteeno' ),
 								value: 'newest',
