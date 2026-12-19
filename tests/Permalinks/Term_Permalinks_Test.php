@@ -37,27 +37,29 @@ class Term_Permalinks_Test extends TestCase {
 	}
 
 	/**
-	 * Rules are flushed once per version.
+	 * Rules are flushed only while the stored set lacks a term rule.
 	 */
-	public function test_rules_are_flushed_once(): void {
-		$stored = false;
+	public function test_flushes_only_when_a_term_rule_is_missing(): void {
+		$stored = array( 'old/?$' => 'index.php' );
 		Functions\when( 'get_option' )->alias(
 			static function () use ( &$stored ) {
 				return $stored;
-			}
-		);
-		Functions\when( 'update_option' )->alias(
-			static function ( $name, $value ) use ( &$stored ) {
-				$stored = $value;
-				return true;
 			}
 		);
 		Functions\expect( 'flush_rewrite_rules' )->once()->with( false );
 
 		$permalinks = new Term_Permalinks( Mockery::mock( Hook_Manager::class ) );
 		$permalinks->maybe_flush_rewrite_rules();
+
+		$stored = array(
+			'c/([^/]+)/?$' => 'index.php',
+			't/([^/]+)/?$' => 'index.php',
+		);
 		$permalinks->maybe_flush_rewrite_rules();
 
-		$this->assertSame( Term_Permalinks::RULES_VERSION, $stored );
+		$stored = '';
+		$permalinks->maybe_flush_rewrite_rules();
+
+		$this->addToAssertionCount( 1 );
 	}
 }

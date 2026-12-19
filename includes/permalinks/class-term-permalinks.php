@@ -20,14 +20,9 @@ use The_Another\Plugin\Aucteeno\Hook_Manager;
 class Term_Permalinks {
 
 	/**
-	 * Option recording which set of rules has been flushed.
+	 * Stored rewrite rules that must exist for `/c/{slug}/` and `/t/{slug}/`.
 	 */
-	public const FLUSHED_OPTION = 'aucteeno_term_rewrite';
-
-	/**
-	 * Bump when a term rewrite slug changes, so the rules are flushed once.
-	 */
-	public const RULES_VERSION = '1';
+	private const REQUIRED_RULES = array( 'c/([^/]+)/?$', 't/([^/]+)/?$' );
 
 	/**
 	 * Hook manager instance.
@@ -55,16 +50,24 @@ class Term_Permalinks {
 	}
 
 	/**
-	 * Flush the rewrite rules once: an update runs no activation hook.
+	 * Flush when the stored rules lack the term rules: an update runs no
+	 * activation hook, and an old container can write the old set back during a
+	 * rolling deploy. An empty set is left to WordPress, which rebuilds it.
 	 *
 	 * @return void
 	 */
 	public function maybe_flush_rewrite_rules(): void {
-		if ( self::RULES_VERSION === get_option( self::FLUSHED_OPTION ) ) {
+		$rules = get_option( 'rewrite_rules' );
+
+		if ( ! is_array( $rules ) || array() === $rules ) {
 			return;
 		}
 
-		flush_rewrite_rules( false );
-		update_option( self::FLUSHED_OPTION, self::RULES_VERSION );
+		foreach ( self::REQUIRED_RULES as $rule ) {
+			if ( ! isset( $rules[ $rule ] ) ) {
+				flush_rewrite_rules( false );
+				return;
+			}
+		}
 	}
 }
