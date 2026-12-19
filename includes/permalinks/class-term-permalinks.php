@@ -25,6 +25,11 @@ class Term_Permalinks {
 	private const REQUIRED_RULES = array( 'c/([^/]+)/?$', 't/([^/]+)/?$' );
 
 	/**
+	 * Transient limiting how often the flush runs.
+	 */
+	private const THROTTLE = 'aucteeno_term_rules_flush';
+
+	/**
 	 * Hook manager instance.
 	 *
 	 * @var Hook_Manager
@@ -65,7 +70,11 @@ class Term_Permalinks {
 
 		foreach ( self::REQUIRED_RULES as $rule ) {
 			if ( ! isset( $rules[ $rule ] ) ) {
-				flush_rewrite_rules( false );
+				// Never per request, should a filter keep renaming the rules.
+				if ( ! get_transient( self::THROTTLE ) ) {
+					set_transient( self::THROTTLE, 1, 5 * MINUTE_IN_SECONDS );
+					flush_rewrite_rules( false );
+				}
 				return;
 			}
 		}

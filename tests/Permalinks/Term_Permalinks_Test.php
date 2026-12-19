@@ -47,8 +47,24 @@ class Term_Permalinks_Test extends TestCase {
 			}
 		);
 		Functions\expect( 'flush_rewrite_rules' )->once()->with( false );
+		$throttled = false;
+		Functions\when( 'get_transient' )->alias(
+			static function () use ( &$throttled ) {
+				return $throttled;
+			}
+		);
+		Functions\when( 'set_transient' )->alias(
+			static function () use ( &$throttled ) {
+				$throttled = true;
+				return true;
+			}
+		);
+		if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
+			define( 'MINUTE_IN_SECONDS', 60 );
+		}
 
 		$permalinks = new Term_Permalinks( Mockery::mock( Hook_Manager::class ) );
+		$permalinks->maybe_flush_rewrite_rules();
 		$permalinks->maybe_flush_rewrite_rules();
 
 		$stored = array(
