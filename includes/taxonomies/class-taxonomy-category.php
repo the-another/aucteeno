@@ -27,6 +27,13 @@ class Taxonomy_Category {
 	public const TAXONOMY = 'aucteeno-category';
 
 	/**
+	 * URL prefix of the term archives: `/c/{term}/`.
+	 *
+	 * @var string
+	 */
+	public const REWRITE_SLUG = 'c';
+
+	/**
 	 * Term meta key holding the Nexus category id.
 	 *
 	 * @var string
@@ -59,7 +66,10 @@ class Taxonomy_Category {
 			'show_ui'           => true,
 			'show_admin_column' => false,
 			'query_var'         => true,
-			'rewrite'           => array( 'slug' => self::TAXONOMY ),
+			'rewrite'           => array(
+				'slug'       => self::REWRITE_SLUG,
+				'with_front' => false,
+			),
 			'show_in_rest'      => true,
 			// Dokan vendors hold manage_categories and edit_posts; the terms mirror Nexus,
 			// so only shop managers and admins may change them. Assigning stays open to

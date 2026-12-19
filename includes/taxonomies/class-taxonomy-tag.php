@@ -26,6 +26,13 @@ class Taxonomy_Tag {
 	public const TAXONOMY = 'aucteeno-tag';
 
 	/**
+	 * URL prefix of the term archives: `/t/{term}/`.
+	 *
+	 * @var string
+	 */
+	public const REWRITE_SLUG = 't';
+
+	/**
 	 * Term meta key holding the Nexus tag agid.
 	 *
 	 * @var string
@@ -56,7 +63,10 @@ class Taxonomy_Tag {
 			'show_ui'           => true,
 			'show_admin_column' => false,
 			'query_var'         => true,
-			'rewrite'           => array( 'slug' => self::TAXONOMY ),
+			'rewrite'           => array(
+				'slug'       => self::REWRITE_SLUG,
+				'with_front' => false,
+			),
 			'show_in_rest'      => true,
 			// Dokan vendors hold manage_categories and edit_posts; the terms mirror Nexus,
 			// so only shop managers and admins may change them. Assigning stays open to
