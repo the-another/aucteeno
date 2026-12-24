@@ -673,6 +673,35 @@ class Datastore_Item_Test extends TestCase {
 	}
 
 	/**
+	 * A field with no meta row must stay unset, not take the value read before
+	 * it: a lot with no asking bid would otherwise offer its lot number as one.
+	 */
+	public function test_read_does_not_carry_a_value_over_to_a_missing_field(): void {
+		$product = Mockery::mock( Product_Item::class )->shouldIgnoreMissing();
+		$product->shouldReceive( 'get_id' )->andReturn( 777 );
+		$product->shouldReceive( 'get_extra_data_keys' )->andReturn( $this->all_extra_data_keys );
+		Functions\when( 'wp_get_post_parent_id' )->justReturn( 0 );
+		Functions\when( 'get_post_meta' )->alias(
+			function () {
+				return 1 === func_num_args()
+					? array(
+						'_aucteeno_lot_no'      => array( '412' ),
+						'_aucteeno_current_bid' => array( '5' ),
+					)
+					: '';
+			}
+		);
+
+		$product->shouldReceive( 'set_current_bid' )->once()->with( '5' );
+		$product->shouldNotReceive( 'set_asking_bid' );
+		$product->shouldNotReceive( 'set_sold_price' );
+
+		( new Datastore_Item() )->read( $product );
+
+		$this->addToAssertionCount( 1 );
+	}
+
+	/**
 	 * Test read() skips parent-handled keys (product_url, button_text).
 	 *
 	 * This test ensures that parent-handled keys are not loaded from

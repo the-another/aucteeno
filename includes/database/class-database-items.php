@@ -1140,10 +1140,36 @@ class Database_Items {
 	}
 
 	/**
+	 * Price shown for a lot: the higher of the current and asking bids while it
+	 * is open. Once expired: the sold price, else what was last bid, else the
+	 * asking price. Matches the rule in Product_Item::get_price().
+	 *
+	 * @param int $item_id        Product ID, with post meta already primed.
+	 * @param int $bidding_status HPS bidding status.
+	 * @return float Price, or 0 when unknown.
+	 */
+	private function lot_price( int $item_id, int $bidding_status ): float {
+		// A lot can sell before its close, while the stored status still says open.
+		$sold = (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
+		if ( $sold > 0 ) {
+			return $sold;
+		}
+
+		$current = (float) get_post_meta( $item_id, '_aucteeno_current_bid', true );
+		$asking  = (float) get_post_meta( $item_id, '_aucteeno_asking_bid', true );
+
+		if ( 30 !== $bidding_status ) {
+			return max( $current, $asking );
+		}
+
+		return $current > 0 ? $current : $asking;
+	}
+
+	/**
 	 * Transform raw database results to item data arrays.
 	 *
 	 * Reads image and price data from the WP object cache (primed by Eager_Loader).
-	 * Uses bidding_status from the HPS row to select the correct price meta key,
+	 * Uses bidding_status from the HPS row to pick the price (see lot_price()),
 	 * eliminating the hidden wp_get_post_terms() call inside Product_Item::get_price().
 	 *
 	 * @since 2.1.0
@@ -1167,12 +1193,6 @@ class Database_Items {
 			$image_src = $image_id ? wp_get_attachment_image_src( $image_id, 'medium' ) : false;
 			$image_url = is_array( $image_src ) ? $image_src[0] : '';
 
-			$current_bid_key = match ( $bidding_status ) {
-				10      => '_aucteeno_current_bid',
-				20      => '_aucteeno_asking_bid',
-				30      => '_aucteeno_sold_price',
-				default => '_aucteeno_current_bid',
-			};
 
 			$permalink = get_permalink( $item_id );
 
@@ -1208,7 +1228,7 @@ class Database_Items {
 					'location_city'                => $row['location_city'],
 					'location_country_term_id'     => $term_map[ $row['location_country'] ] ?? 0,
 					'location_subdivision_term_id' => $term_map[ $row['location_subdivision'] ] ?? 0,
-					'current_bid'                  => (float) get_post_meta( $item_id, $current_bid_key, true ),
+					'current_bid'                  => $this->lot_price( $item_id, $bidding_status ),
 					// Product_Item has no get_reserve_price() method; field is always 0 until implemented.
 					'reserve_price'                => 0.0,
 				),
