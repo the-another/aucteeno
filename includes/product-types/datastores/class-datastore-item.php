@@ -164,6 +164,8 @@ class Datastore_Item extends WC_Product_Data_Store_CPT {
 			}
 
 			$meta_key = '_' . $key;
+			// Reset per field: one with no meta row must not inherit the previous one's value.
+			$value = null;
 			if ( isset( $all_meta[ $meta_key ] ) ) {
 				if ( is_array( $all_meta[ $meta_key ] ) ) {
 					$value = current( $all_meta[ $meta_key ] );

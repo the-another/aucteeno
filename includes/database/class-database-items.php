@@ -1141,7 +1141,7 @@ class Database_Items {
 
 	/**
 	 * Price shown for a lot: the sold price once expired, otherwise the higher
-	 * of the current and asking bids. Matches Product_Item::get_price().
+	 * of the current and asking bids, the same rule as Product_Item::get_price().
 	 *
 	 * @param int $item_id        Product ID, with post meta already primed.
 	 * @param int $bidding_status HPS bidding status.
@@ -1162,7 +1162,7 @@ class Database_Items {
 	 * Transform raw database results to item data arrays.
 	 *
 	 * Reads image and price data from the WP object cache (primed by Eager_Loader).
-	 * Uses bidding_status from the HPS row to select the correct price meta key,
+	 * Uses bidding_status from the HPS row to pick the price (see lot_price()),
 	 * eliminating the hidden wp_get_post_terms() call inside Product_Item::get_price().
 	 *
 	 * @since 2.1.0
