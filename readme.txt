@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.12.1
+Stable tag: 1.13.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,9 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.13.0 - 2026-12-24 =
+* New: ended lot and auction pages say Sold or Expired and that bidding has closed.
 
 = 1.12.1 - 2026-12-24 =
 * Fix: a lot shows the higher of its current and next bid; an ended lot shows what was bid.
