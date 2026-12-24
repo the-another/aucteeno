@@ -28,6 +28,7 @@ class Field_Countdown_Render_Test extends TestCase {
 		// Re-stub functions the bootstrap stubs globally; Patchwork restores them
 		// after each tearDown() and they throw MissingFunctionExpectations otherwise.
 		Functions\when( '__' )->returnArg();
+		Functions\when( 'is_singular' )->justReturn( false );
 		Functions\when( 'esc_html' )->returnArg();
 		Functions\when( 'esc_attr' )->returnArg();
 		Functions\when( 'sanitize_html_class' )->alias(

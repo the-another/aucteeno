@@ -151,6 +151,7 @@ class Block_Data_Helper {
 			'location_city'        => $row['location_city'],
 			'current_bid'          => (float) $product->get_price(),
 			'reserve_price'        => method_exists( $product, 'get_reserve_price' ) ? (float) $product->get_reserve_price() : 0,
+			'sold_price'           => method_exists( $product, 'get_sold_price' ) ? (float) $product->get_sold_price() : 0,
 		);
 
 		// Add item-specific fields.

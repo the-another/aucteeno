@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use The_Another\Plugin\Aucteeno\Helpers\Block_Data_Helper;
+use The_Another\Plugin\Aucteeno\Helpers\Ended_Listing;
 
 // Get item data from context or current post.
 $item_data = $block->context['aucteeno/item'] ?? null;
@@ -19,6 +20,11 @@ if ( ! $item_data ) {
 }
 
 if ( ! $item_data ) {
+	return '';
+}
+
+// Bidding ended before its scheduled close: a time still ahead would read as open.
+if ( Ended_Listing::ended_early( $item_data ) ) {
 	return '';
 }
 

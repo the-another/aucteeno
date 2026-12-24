@@ -108,6 +108,7 @@ class Aucteeno {
 
 		// Register salebill accordion services.
 		$this->register_salebill_services();
+		$this->register_ended_listing_message();
 
 		// Refresh the rewrite rules behind the category and tag archive URLs.
 		( new Permalinks\Term_Permalinks( $this->container->get_hook_manager() ) )->init();
@@ -539,6 +540,24 @@ class Aucteeno {
 
 		// Initialize service (triggers lazy instantiation).
 		$this->container->get( 'salebill_accordion_open_state' )->init();
+	}
+
+	/**
+	 * Register the message shown on ended lot and auction pages.
+	 *
+	 * @throws Exception If the service cannot be registered or retrieved from the container.
+	 * @since TBD
+	 */
+	private function register_ended_listing_message(): void {
+		$this->container->register(
+			'ended_listing_message',
+			function ( Container $c ) {
+				return new Blocks\Ended_Listing_Message( $c->get_hook_manager(), $c->get( 'database_auctions' ) );
+			},
+			true // Singleton.
+		);
+
+		$this->container->get( 'ended_listing_message' )->init();
 	}
 
 	/**

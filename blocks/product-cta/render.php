@@ -90,6 +90,10 @@ if ( ! in_array( $aucteeno_product->get_type(), array( 'aucteeno-ext-item', 'auc
 $aucteeno_show_bidding  = isset( $attributes['showBiddingButton'] ) ? (bool) $attributes['showBiddingButton'] : true;
 $aucteeno_show_wishlist = isset( $attributes['showWishlistButton'] ) ? (bool) $attributes['showWishlistButton'] : true;
 $aucteeno_bidding_text  = isset( $attributes['biddingButtonText'] ) ? sanitize_text_field( $attributes['biddingButtonText'] ) : __( 'View Bidding Page', 'aucteeno' );
+// The link stays (results live on the auctioneer's site) but no longer invites bids.
+if ( $aucteeno_show_bidding && '' !== \The_Another\Plugin\Aucteeno\Helpers\Ended_Listing::page_state( $aucteeno_product->get_id() ) ) {
+	$aucteeno_bidding_text = __( 'View closed listing', 'aucteeno' );
+}
 $aucteeno_wishlist_text = isset( $attributes['wishlistButtonText'] ) ? sanitize_text_field( $attributes['wishlistButtonText'] ) : __( 'Add to Watchlist', 'aucteeno' );
 $aucteeno_bidding_icon  = isset( $attributes['biddingButtonIcon'] ) ? sanitize_text_field( $attributes['biddingButtonIcon'] ) : 'none';
 $aucteeno_wishlist_icon = isset( $attributes['wishlistButtonIcon'] ) ? sanitize_text_field( $attributes['wishlistButtonIcon'] ) : 'none';

@@ -373,6 +373,47 @@ class Database_Auctions {
 	}
 
 	/**
+	 * Whether an auctioneer has a published auction that is running or upcoming.
+	 *
+	 * One LIMIT 1 lookup on idx_user_running, cached for a minute.
+	 *
+	 * @param int $user_id Auctioneer user ID.
+	 * @return bool
+	 */
+	public function has_current( int $user_id ): bool {
+		$cache_key = 'has_current_' . $user_id;
+		$cached    = wp_cache_get( $cache_key, self::EXPIRED_COUNT_CACHE_GROUP );
+
+		if ( false !== $cached ) {
+			return (bool) (int) $cached;
+		}
+
+		global $wpdb;
+
+		$table_name = self::get_table_name();
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$found = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT 1 FROM {$table_name} a
+				 INNER JOIN {$wpdb->posts} p ON a.auction_id = p.ID AND p.post_status = 'publish'
+				 WHERE a.user_id = %d
+				   AND a.bidding_status IN (10, 20)
+				   AND a.bidding_ends_at > UNIX_TIMESTAMP()
+				 LIMIT 1",
+				$user_id
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		// Stored as int: a cached false would read as a miss.
+		// phpcs:ignore WordPressVIPMinimum.Performance.LowExpiryCacheTime.CacheTimeUndetermined
+		wp_cache_set( $cache_key, $found, self::EXPIRED_COUNT_CACHE_GROUP, self::EXPIRED_COUNT_TTL );
+
+		return 1 === $found;
+	}
+
+	/**
 	 * Get auction rows where stored bidding_status is stale (doesn't match timestamps).
 	 *
 	 * Only forward transitions are detected:

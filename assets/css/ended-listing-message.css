@@ -1,0 +1,31 @@
+/**
+ * Message on the page of a lot or auction whose bidding has ended.
+ */
+
+.aucteeno-ended-listing-message {
+	box-sizing: border-box;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem 1rem;
+	width: 100%;
+	margin-block: 1rem;
+	padding: 1rem;
+	border: 2px solid #333;
+	background-color: #f2f2f2;
+	color: #222;
+	text-align: center;
+}
+
+.aucteeno-ended-listing-message__state {
+	padding: 0.25rem 0.75rem;
+	background-color: #333;
+	color: #fff;
+	text-transform: uppercase;
+}
+
+.aucteeno-ended-listing-message__link {
+	color: inherit;
+	text-decoration: underline;
+}

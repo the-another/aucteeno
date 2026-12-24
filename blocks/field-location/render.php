@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 use The_Another\Plugin\Aucteeno\Helpers\Location_Helper;
 use The_Another\Plugin\Aucteeno\Helpers\Block_Data_Helper;
+use The_Another\Plugin\Aucteeno\Helpers\Ended_Listing;
 
 // Get item data from context or current post.
 $item_data = $block->context['aucteeno/item'] ?? null;
@@ -24,6 +25,7 @@ if ( ! $item_data ) {
 
 $show_label  = $attributes['showLabel'] ?? true;
 $label       = $attributes['label'] ?? __( 'Location', 'aucteeno' );
+$label       = Ended_Listing::location_label( $label, (int) ( $item_data['id'] ?? 0 ) );
 $orientation = $attributes['orientation'] ?? 'column';
 $show_icon   = $attributes['showIcon'] ?? true;
 $show_links  = $attributes['showLinks'] ?? false;
