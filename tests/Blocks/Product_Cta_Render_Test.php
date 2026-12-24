@@ -26,6 +26,7 @@ class Product_Cta_Render_Test extends TestCase {
 		// Re-stub functions that bootstrap stubbed globally; after each tearDown()
 		// Patchwork restores them and they throw MissingFunctionExpectations without re-stub.
 		Functions\when( '__' )->returnArg();
+		Functions\when( 'is_singular' )->justReturn( false );
 
 		// WP escaping / URL helpers — not defined by bootstrap or Brain\Monkey helpers.
 		Functions\when( 'esc_html' )->returnArg();

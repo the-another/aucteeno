@@ -10,6 +10,7 @@
 
 namespace The_Another\Plugin\Aucteeno\Product_Types;
 
+use The_Another\Plugin\Aucteeno\Helpers\Ended_Listing;
 use The_Another\Plugin\Aucteeno\Hook_Manager;
 
 /**
@@ -161,6 +162,10 @@ class Product_Type_Register_Item {
 		// Use default button text if empty.
 		if ( empty( $button_text ) ) {
 			$button_text = __( 'Bid now', 'aucteeno' );
+		}
+
+		if ( '' !== Ended_Listing::page_state( $product->get_id() ) ) {
+			$button_text = __( 'View closed listing', 'aucteeno' );
 		}
 
 		// Load the custom item product template that opens in a new tab.
