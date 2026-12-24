@@ -578,9 +578,11 @@ class Product_Item extends WC_Product_External {
 		// Return price based on auction bidding status.
 		switch ( $status ) {
 			case 'upcoming':
-				return $asking_bid > 0 ? (string) $asking_bid : '';
 			case 'running':
-				return $current_bid > 0 ? (string) $current_bid : '';
+				// The higher of the two: a next bid above the current one is what
+				// a bidder pays, a starting price below it is stale.
+				$price = max( $asking_bid, $current_bid );
+				return $price > 0 ? (string) $price : '';
 			case 'expired':
 				return $sold_price > 0 ? (string) $sold_price : '';
 			default:

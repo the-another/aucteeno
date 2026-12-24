@@ -156,6 +156,54 @@ class Database_Items_Transform_Test extends TestCase {
         $this->assertSame( 350.0, $result['items'][0]['current_bid'] );
     }
 
+    public function test_running_lot_shows_a_next_bid_above_the_current_one(): void {
+        $this->stub_wpdb_for_single_item( $this->base_item_row( array( 'bidding_status' => 10 ) ) );
+        Functions\when( 'get_post_meta' )
+            ->alias( function ( $id, $key = null, $single = false ) {
+                $meta = array(
+                    '_aucteeno_current_bid' => '250.00',
+                    '_aucteeno_asking_bid'  => '260.00',
+                );
+                return $meta[ $key ] ?? '';
+            } );
+
+        $result = $this->db_items->query_for_listing();
+
+        $this->assertSame( 260.0, $result['items'][0]['current_bid'] );
+    }
+
+    public function test_running_lot_keeps_the_current_bid_over_a_stale_asking_price(): void {
+        $this->stub_wpdb_for_single_item( $this->base_item_row( array( 'bidding_status' => 10 ) ) );
+        Functions\when( 'get_post_meta' )
+            ->alias( function ( $id, $key = null, $single = false ) {
+                $meta = array(
+                    '_aucteeno_current_bid' => '250.00',
+                    '_aucteeno_asking_bid'  => '100.00',
+                );
+                return $meta[ $key ] ?? '';
+            } );
+
+        $result = $this->db_items->query_for_listing();
+
+        $this->assertSame( 250.0, $result['items'][0]['current_bid'] );
+    }
+
+    public function test_running_lot_without_bids_shows_the_asking_price(): void {
+        $this->stub_wpdb_for_single_item( $this->base_item_row( array( 'bidding_status' => 10 ) ) );
+        Functions\when( 'get_post_meta' )
+            ->alias( function ( $id, $key = null, $single = false ) {
+                $meta = array(
+                    '_aucteeno_current_bid' => '0',
+                    '_aucteeno_asking_bid'  => '100.00',
+                );
+                return $meta[ $key ] ?? '';
+            } );
+
+        $result = $this->db_items->query_for_listing();
+
+        $this->assertSame( 100.0, $result['items'][0]['current_bid'] );
+    }
+
     public function test_reserve_price_is_always_zero(): void {
         $this->stub_wpdb_for_single_item( $this->base_item_row() );
 

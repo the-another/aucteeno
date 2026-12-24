@@ -1140,6 +1140,25 @@ class Database_Items {
 	}
 
 	/**
+	 * Price shown for a lot: the sold price once expired, otherwise the higher
+	 * of the current and asking bids. Matches Product_Item::get_price().
+	 *
+	 * @param int $item_id        Product ID, with post meta already primed.
+	 * @param int $bidding_status HPS bidding status.
+	 * @return float Price, or 0 when unknown.
+	 */
+	private function lot_price( int $item_id, int $bidding_status ): float {
+		if ( 30 === $bidding_status ) {
+			return (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
+		}
+
+		return max(
+			(float) get_post_meta( $item_id, '_aucteeno_current_bid', true ),
+			(float) get_post_meta( $item_id, '_aucteeno_asking_bid', true )
+		);
+	}
+
+	/**
 	 * Transform raw database results to item data arrays.
 	 *
 	 * Reads image and price data from the WP object cache (primed by Eager_Loader).
@@ -1167,12 +1186,6 @@ class Database_Items {
 			$image_src = $image_id ? wp_get_attachment_image_src( $image_id, 'medium' ) : false;
 			$image_url = is_array( $image_src ) ? $image_src[0] : '';
 
-			$current_bid_key = match ( $bidding_status ) {
-				10      => '_aucteeno_current_bid',
-				20      => '_aucteeno_asking_bid',
-				30      => '_aucteeno_sold_price',
-				default => '_aucteeno_current_bid',
-			};
 
 			$permalink = get_permalink( $item_id );
 
@@ -1208,7 +1221,7 @@ class Database_Items {
 					'location_city'                => $row['location_city'],
 					'location_country_term_id'     => $term_map[ $row['location_country'] ] ?? 0,
 					'location_subdivision_term_id' => $term_map[ $row['location_subdivision'] ] ?? 0,
-					'current_bid'                  => (float) get_post_meta( $item_id, $current_bid_key, true ),
+					'current_bid'                  => $this->lot_price( $item_id, $bidding_status ),
 					// Product_Item has no get_reserve_price() method; field is always 0 until implemented.
 					'reserve_price'                => 0.0,
 				),
