@@ -1140,22 +1140,28 @@ class Database_Items {
 	}
 
 	/**
-	 * Price shown for a lot: the sold price once expired, otherwise the higher
-	 * of the current and asking bids, the same rule as Product_Item::get_price().
+	 * Price shown for a lot: the higher of the current and asking bids while it
+	 * is open. Once expired: the sold price, else what was last bid, else the
+	 * asking price. Matches the rule in Product_Item::get_price().
 	 *
 	 * @param int $item_id        Product ID, with post meta already primed.
 	 * @param int $bidding_status HPS bidding status.
 	 * @return float Price, or 0 when unknown.
 	 */
 	private function lot_price( int $item_id, int $bidding_status ): float {
-		if ( 30 === $bidding_status ) {
-			return (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
+		$current = (float) get_post_meta( $item_id, '_aucteeno_current_bid', true );
+		$asking  = (float) get_post_meta( $item_id, '_aucteeno_asking_bid', true );
+
+		if ( 30 !== $bidding_status ) {
+			return max( $current, $asking );
 		}
 
-		return max(
-			(float) get_post_meta( $item_id, '_aucteeno_current_bid', true ),
-			(float) get_post_meta( $item_id, '_aucteeno_asking_bid', true )
-		);
+		$sold = (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
+		if ( $sold > 0 ) {
+			return $sold;
+		}
+
+		return $current > 0 ? $current : $asking;
 	}
 
 	/**

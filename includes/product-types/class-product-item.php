@@ -575,7 +575,13 @@ class Product_Item extends WC_Product_External {
 		$current_bid = $this->get_current_bid( $context );
 		$sold_price  = $this->get_sold_price( $context );
 
-		// Return price based on auction bidding status.
+		// A lot can close while its auction is still running.
+		$ends_at = (string) $this->get_prop( 'aucteeno_bidding_ends_at_utc', $context );
+		if ( $sold_price > 0 || ( '' !== $ends_at && strtotime( $ends_at . ' UTC' ) < time() ) ) {
+			$status = 'expired';
+		}
+
+		// Return price based on bidding status.
 		switch ( $status ) {
 			case 'upcoming':
 			case 'running':
@@ -584,7 +590,9 @@ class Product_Item extends WC_Product_External {
 				$price = max( $asking_bid, $current_bid );
 				return $price > 0 ? (string) $price : '';
 			case 'expired':
-				return $sold_price > 0 ? (string) $sold_price : '';
+				// The sold price, else what was last bid: never a later asking bid.
+				$price = $sold_price > 0 ? $sold_price : ( $current_bid > 0 ? $current_bid : $asking_bid );
+				return $price > 0 ? (string) $price : '';
 			default:
 				return parent::get_price( $context );
 		}

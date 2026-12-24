@@ -28,14 +28,15 @@ class Product_Item_Price_Test extends TestCase {
 		parent::tearDown();
 	}
 
-	private function price( string $status, float $asking, float $current ): string {
+	private function price( string $status, float $asking, float $current, float $sold = 0.0, string $ends_at = '' ): string {
 		Functions\when( 'wp_get_post_terms' )->justReturn( array( $status ) );
 
 		$product = Mockery::mock( Product_Item::class )->makePartial();
 		$product->shouldReceive( 'get_parent_id' )->andReturn( 5 );
 		$product->shouldReceive( 'get_asking_bid' )->andReturn( $asking );
 		$product->shouldReceive( 'get_current_bid' )->andReturn( $current );
-		$product->shouldReceive( 'get_sold_price' )->andReturn( 0.0 );
+		$product->shouldReceive( 'get_sold_price' )->andReturn( $sold );
+		$product->shouldReceive( 'get_prop' )->andReturn( $ends_at );
 
 		return $product->get_price();
 	}
@@ -49,7 +50,13 @@ class Product_Item_Price_Test extends TestCase {
 		}
 	}
 
-	public function test_expired_lot_shows_no_bid_as_its_price(): void {
-		$this->assertSame( '', $this->price( 'expired', 260.0, 250.0 ) );
+	public function test_ended_lot_never_takes_a_later_asking_bid(): void {
+		$this->assertSame( '240', $this->price( 'expired', 260.0, 250.0, 240.0 ) );
+		$this->assertSame( '250', $this->price( 'expired', 260.0, 250.0 ) );
+		$this->assertSame( '260', $this->price( 'expired', 260.0, 0.0 ) );
+	}
+
+	public function test_lot_closed_inside_a_running_auction_counts_as_ended(): void {
+		$this->assertSame( '250', $this->price( 'running', 260.0, 250.0, 0.0, '2000-01-01 00:00:00' ) );
 	}
 }
