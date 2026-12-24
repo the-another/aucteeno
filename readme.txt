@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.12.0
+Stable tag: 1.12.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,10 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.12.1 - 2026-12-24 =
+* Fix: a lot shows the higher of its current and next bid; an ended lot shows what was bid.
+* Fix: a lot with no asking bid no longer reads its lot number as one.
 
 = 1.12.0 - 2026-12-19 =
 * Change: category pages are at /c/{slug}/ and tag pages at /t/{slug}/.
