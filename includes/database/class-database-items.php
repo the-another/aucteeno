@@ -1149,16 +1149,17 @@ class Database_Items {
 	 * @return float Price, or 0 when unknown.
 	 */
 	private function lot_price( int $item_id, int $bidding_status ): float {
+		// A lot can sell before its close, while the stored status still says open.
+		$sold = (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
+		if ( $sold > 0 ) {
+			return $sold;
+		}
+
 		$current = (float) get_post_meta( $item_id, '_aucteeno_current_bid', true );
 		$asking  = (float) get_post_meta( $item_id, '_aucteeno_asking_bid', true );
 
 		if ( 30 !== $bidding_status ) {
 			return max( $current, $asking );
-		}
-
-		$sold = (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
-		if ( $sold > 0 ) {
-			return $sold;
 		}
 
 		return $current > 0 ? $current : $asking;
