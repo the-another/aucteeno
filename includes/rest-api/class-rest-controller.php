@@ -455,6 +455,53 @@ class REST_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Read the request parameters that extensions registered for listing queries.
+	 *
+	 * @param callable $read Returns the unslashed value of a parameter, or null.
+	 * @return array Sanitized values by key, each at most 200 characters.
+	 */
+	public static function extra_query( callable $read ): array {
+		/**
+		 * Filters the request parameters passed to listing queries in `extra`.
+		 *
+		 * @param array $keys Parameter names.
+		 */
+		$keys  = apply_filters( 'aucteeno_listing_extra_query_keys', array() );
+		$extra = array();
+
+		foreach ( $keys as $key ) {
+			$value = $read( $key );
+			$value = is_scalar( $value ) ? mb_substr( sanitize_text_field( (string) $value ), 0, 200 ) : '';
+			if ( '' !== $value ) {
+				$extra[ $key ] = $value;
+			}
+		}
+
+		return $extra;
+	}
+
+	/**
+	 * Add the context and extra parameters to a list request's query arguments.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @param array           $args    Query arguments.
+	 * @param string          $kind    'auctions' or 'items'.
+	 * @param string          $context 'listing' or 'suggest'.
+	 * @return array Query arguments.
+	 */
+	private function listing_args( $request, array $args, string $kind, string $context ): array {
+		$args['context'] = $context;
+
+		$extra = self::extra_query( static fn( string $key ) => $request->get_param( $key ) );
+		if ( $extra ) {
+			$args['extra'] = $extra;
+		}
+
+		/** This filter is documented in blocks/query-loop/render.php */
+		return apply_filters( 'aucteeno_listing_query_args', $args, $kind, 'rest' );
+	}
+
+	/**
 	 * Get auctions.
 	 *
 	 * Returns HTML fragments by default, full JSON if format=json, or compact rows if format=search_row.
@@ -475,6 +522,7 @@ class REST_Controller extends WP_REST_Controller {
 				'search'          => $request->get_param( 'search' ) ?? '',
 				'include_expired' => false,
 			);
+			$args   = $this->listing_args( $request, $args, 'auctions', 'suggest' );
 			$result = Container::get_instance()->get( 'database_auctions' )->query_for_listing( $args );
 			return new WP_REST_Response(
 				array_map( array( $this, 'project_search_row' ), $result['items'] ),
@@ -562,6 +610,7 @@ class REST_Controller extends WP_REST_Controller {
 			$args['product_ids'] = array_map( 'absint', explode( ',', $product_ids_param ) );
 		}
 
+		$args   = $this->listing_args( $request, $args, 'auctions', 'listing' );
 		$result = Container::get_instance()->get( 'database_auctions' )->query_for_listing( $args );
 
 		// Parse block template if provided.
@@ -713,6 +762,7 @@ class REST_Controller extends WP_REST_Controller {
 				'search'          => $request->get_param( 'search' ) ?? '',
 				'include_expired' => false,
 			);
+			$args   = $this->listing_args( $request, $args, 'items', 'suggest' );
 			$result = Container::get_instance()->get( 'database_items' )->query_for_listing( $args );
 			return new WP_REST_Response(
 				array_map( array( $this, 'project_search_row' ), $result['items'] ),
@@ -810,6 +860,7 @@ class REST_Controller extends WP_REST_Controller {
 			$args['product_ids'] = array_map( 'absint', explode( ',', $product_ids_param ) );
 		}
 
+		$args   = $this->listing_args( $request, $args, 'items', 'listing' );
 		$result = Container::get_instance()->get( 'database_items' )->query_for_listing( $args );
 
 		// Parse block template if provided.

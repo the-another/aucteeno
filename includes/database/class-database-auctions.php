@@ -179,6 +179,14 @@ class Database_Auctions {
 		$offset          = ( $page - 1 ) * $per_page;
 		$sort            = in_array( $args['sort'], array( 'ending_soon', 'status_ending_soon', 'ending_last', 'newest' ), true ) ? $args['sort'] : 'ending_soon';
 
+		if ( empty( $args['product_ids'] ) ) {
+			/** This filter is documented in includes/database/class-database-items.php */
+			$pre = apply_filters( 'aucteeno_pre_listing_query', null, 'auctions', $args );
+			if ( is_array( $pre ) ) {
+				return $this->hydrate_listing( (array) ( $pre['ids'] ?? array() ), $page, $per_page, (int) ( $pre['total'] ?? 0 ) );
+			}
+		}
+
 		$table_name  = self::get_table_name();
 		$posts_table = $wpdb->posts;
 
@@ -294,6 +302,78 @@ class Database_Auctions {
 		$prepared_query = $wpdb->prepare( $query_sql, $query_values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$results        = $wpdb->get_results( $prepared_query, ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
 
+		$items = $this->build_cards( $results );
+
+		return array(
+			'items' => $items,
+			'page'  => $page,
+			'pages' => max( 1, (int) ceil( $total / $per_page ) ),
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Build a listing result for known auction ids, whatever their bidding status.
+	 *
+	 * @since 1.14.0
+	 * @param array $ids      Auction post IDs in display order. Unpublished ones are left out.
+	 * @param int   $page     Current page number.
+	 * @param int   $per_page Items per page.
+	 * @param int   $total    Total matches across all pages.
+	 * @return array Query result: items, page, pages, total.
+	 */
+	public function hydrate_listing( array $ids, int $page, int $per_page, int $total ): array {
+		global $wpdb;
+
+		$ids     = array_values( array_filter( array_map( 'absint', $ids ) ) );
+		$results = array();
+
+		if ( $ids ) {
+			$table_name   = self::get_table_name();
+			$posts_table  = $wpdb->posts;
+			$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+
+			$query_sql = "
+				SELECT
+					a.auction_id,
+					a.user_id,
+					a.bidding_status,
+					a.bidding_starts_at,
+					a.bidding_ends_at,
+					a.location_country,
+					a.location_subdivision,
+					a.location_city,
+					p.post_title,
+					p.post_name
+				FROM {$table_name} a
+				INNER JOIN {$posts_table} p ON a.auction_id = p.ID AND p.post_status = 'publish'
+				WHERE a.auction_id IN ({$placeholders})
+			";
+
+			$rows  = $wpdb->get_results( $wpdb->prepare( $query_sql, $ids ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$by_id = array_column( (array) $rows, null, 'auction_id' );
+			foreach ( $ids as $id ) {
+				if ( isset( $by_id[ $id ] ) ) {
+					$results[] = $by_id[ $id ];
+				}
+			}
+		}
+
+		return array(
+			'items' => $results ? $this->build_cards( $results ) : array(),
+			'page'  => $page,
+			'pages' => max( 1, (int) ceil( $total / max( 1, $per_page ) ) ),
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Eager load, transform and filter a set of rows.
+	 *
+	 * @param array $results Raw database results.
+	 * @return array Auction data in the order of the rows.
+	 */
+	private function build_cards( array $results ): array {
 		// Batch-prime caches before transform loop — eliminates N+1 wc_get_product() calls.
 		$ids = array_column( $results, 'auction_id' );
 		Eager_Loader::prime_post_meta( $ids );
@@ -362,14 +442,7 @@ class Database_Auctions {
 		 * @param array $items    Array of item data arrays in display order.
 		 * @param int[] $post_ids Ordered auction post IDs matching $items.
 		 */
-		$items = (array) apply_filters( 'aucteeno_products_context_data', $items, $ids );
-
-		return array(
-			'items' => $items,
-			'page'  => $page,
-			'pages' => max( 1, (int) ceil( $total / $per_page ) ),
-			'total' => $total,
-		);
+		return (array) apply_filters( 'aucteeno_products_context_data', $items, array_map( 'absint', $ids ) );
 	}
 
 	/**

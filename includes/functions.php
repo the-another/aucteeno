@@ -43,6 +43,34 @@ function aucteeno_compute_lot_sort_key( string $lot_no, int $product_id ): int {
 }
 
 /**
+ * Price shown for a lot: the higher of the current and asking bids while it
+ * is open. Once expired: the sold price, else what was last bid, else the
+ * asking price. Matches the rule in Product_Item::get_price().
+ *
+ * @since 1.14.0
+ *
+ * @param int $item_id        Product ID. Prime its post meta first when calling in a loop.
+ * @param int $bidding_status HPS bidding status.
+ * @return float Price, or 0 when unknown.
+ */
+function aucteeno_lot_price( int $item_id, int $bidding_status ): float {
+	// A lot can sell before its close, while the stored status still says open.
+	$sold = (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
+	if ( $sold > 0 ) {
+		return $sold;
+	}
+
+	$current = (float) get_post_meta( $item_id, '_aucteeno_current_bid', true );
+	$asking  = (float) get_post_meta( $item_id, '_aucteeno_asking_bid', true );
+
+	if ( 30 !== $bidding_status ) {
+		return max( $current, $asking );
+	}
+
+	return $current > 0 ? $current : $asking;
+}
+
+/**
  * Query auctions for listing.
  *
  * @param array $args Query arguments (page, per_page, sort, user_id, country, subdivision, search, product_ids).

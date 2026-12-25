@@ -9,14 +9,19 @@
 import { store, getContext, getElement } from '@wordpress/interactivity';
 
 /**
- * Fetch items from REST API
+ * Build the REST API URL of one listing page
  *
  * @param {Object} context Current context
  * @param {number} page    Page number to fetch
- * @return {Promise<Object>} API response data
+ * @return {URL} Request URL
  */
-async function fetchItems( context, page ) {
+export function buildUrl( context, page ) {
 	const url = new URL( context.restUrl, window.location.origin );
+
+	// Set first, so the block's own parameters win over an extra key.
+	Object.entries( context.extraQuery || {} ).forEach( ( [ key, value ] ) => {
+		url.searchParams.set( key, value );
+	} );
 	url.searchParams.set( 'page', page );
 	url.searchParams.set( 'per_page', context.perPage );
 	url.searchParams.set( 'sort', context.orderBy );
@@ -58,6 +63,19 @@ async function fetchItems( context, page ) {
 		url.searchParams.set( 'page_url', context.pageUrl );
 	}
 
+	return url;
+}
+
+/**
+ * Fetch items from REST API
+ *
+ * @param {Object} context Current context
+ * @param {number} page    Page number to fetch
+ * @return {Promise<Object>} API response data
+ */
+async function fetchItems( context, page ) {
+	const url = buildUrl( context, page );
+
 	const response = await fetch( url.toString(), {
 		headers: {
 			'X-WP-Nonce': context.restNonce,
@@ -74,9 +92,10 @@ async function fetchItems( context, page ) {
 /**
  * Update browser URL
  *
- * @param {number} page Page number
+ * @param {number} page         Page number
+ * @param {Object} [extraQuery] Extra listing parameters to keep in the address
  */
-function updateURL( page ) {
+export function updateURL( page, extraQuery ) {
 	if ( ! window.history?.pushState ) {
 		return;
 	}
@@ -98,9 +117,16 @@ function updateURL( page ) {
 		newUrl = baseUrl;
 	}
 
-	// Re-add search parameter if present.
-	if ( searchParam ) {
-		newUrl += '?s=' + encodeURIComponent( searchParam );
+	// Re-add the search and extra parameters if present.
+	const query = Object.entries( {
+		...( searchParam && { s: searchParam } ),
+		...extraQuery,
+	} ).map(
+		( [ key, value ] ) =>
+			encodeURIComponent( key ) + '=' + encodeURIComponent( value )
+	);
+	if ( query.length ) {
+		newUrl += '?' + query.join( '&' );
 	}
 
 	window.history.pushState( { page }, '', newUrl );
@@ -245,7 +271,7 @@ store( 'aucteeno/query-loop', {
 
 				// Update URL only if enabled
 				if ( context.updateUrl ) {
-					updateURL( page );
+					updateURL( page, context.extraQuery );
 				}
 
 				// Scroll to top of query loop container with offset
@@ -289,7 +315,7 @@ store( 'aucteeno/query-loop', {
 
 				// Update URL only if enabled
 				if ( context.updateUrl ) {
-					updateURL( nextPage );
+					updateURL( nextPage, context.extraQuery );
 				}
 			} catch ( error ) {
 				context.error = error.message;
@@ -331,7 +357,7 @@ store( 'aucteeno/query-loop', {
 
 								// Update URL only if enabled
 								if ( context.updateUrl ) {
-									updateURL( nextPage );
+									updateURL( nextPage, context.extraQuery );
 								}
 							} )
 							.catch( ( error ) => {
@@ -394,7 +420,7 @@ store( 'aucteeno/query-loop', {
 
 						// Update URL only if enabled
 						if ( context.updateUrl ) {
-							updateURL( page );
+							updateURL( page, context.extraQuery );
 						}
 
 						// Scroll to top of query loop container with offset.

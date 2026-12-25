@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 1.14.0
+
+### Added
+- Filter `aucteeno_pre_listing_query` lets another source (such as a search server) answer item and auction listings with a list of ids and a total. Returning `null` keeps the SQL query.
+- `Database_Items::hydrate_listing()` and `Database_Auctions::hydrate_listing()` build a listing result for known ids.
+- `aucteeno_lot_price()` global function: the price shown for a lot.
+- Filter `aucteeno_listing_query_args` changes the listing query arguments of the Query Loop block and the `html` and `search_row` REST formats.
+- Filter `aucteeno_listing_extra_query_keys` names request parameters to pass to listing queries in `extra`. Paging and infinite scroll keep them.
+
 ## 1.5.0
 
 ### Changed (⚠ behavior change)
