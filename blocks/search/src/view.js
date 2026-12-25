@@ -1,3 +1,5 @@
+import { Filters, parseFields } from './filters';
+
 const DEBOUNCE_MS_MAP = { instant: 0, fast: 150, normal: 250, relaxed: 500 };
 
 const STORAGE_KEY_RECENT = 'aucteeno_search_recent_v1';
@@ -120,7 +122,14 @@ class SearchBlock {
 		this.countdownInterval = null;
 		this._returningFocus = false;
 		this.lastChip = null;
-		this.urlLast = this.readUrlTerm();
+		const here = new URL( window.location.href );
+		this.filters = new Filters( this.cfg.fields, here.searchParams );
+		const urlType = this.readUrlType( here );
+		this.urlFiltered = this.filters.params().length > 0;
+		if ( this.urlFiltered && urlType ) {
+			this.activeType = urlType;
+		}
+		this.urlLast = this.readUrlTerm( here, urlType );
 		this.busy = false;
 		this.onStorageEvent = ( e ) => {
 			if ( e.key === STORAGE_KEY_LAST ) {
@@ -168,25 +177,16 @@ class SearchBlock {
 			},
 			restRoot: el.dataset.restRoot,
 			restNonce: el.dataset.restNonce,
+			fields: parseFields( el.dataset.filterFields ),
 			disableLive: el.dataset.disableLiveResults === '1',
 		};
 	}
 
-	// The term of the results page being viewed, or null. It outranks the
-	// stored one until the chip is cleared, and is never persisted.
-	readUrlTerm() {
-		const here = new URL( window.location.href );
-		const q = (
-			here.searchParams.get( 'keyword' ) ||
-			here.searchParams.get( 's' ) ||
-			''
-		).trim();
-		if ( ! q ) {
-			return null;
-		}
+	// Which results page is being viewed, if any.
+	readUrlType( here ) {
 		const path = ( u ) =>
 			u.pathname.replace( /\/page\/\d+\/?$/, '' ).replace( /\/$/, '' );
-		const type = Object.keys( this.cfg.pageUrl ).find( ( key ) => {
+		return Object.keys( this.cfg.pageUrl ).find( ( key ) => {
 			if ( ! this.cfg.pageUrl[ key ] ) {
 				return false;
 			}
@@ -200,7 +200,22 @@ class SearchBlock {
 				)
 			);
 		} );
-		return { q, type: type || this.cfg.defaultType };
+	}
+
+	// The term of the results page being viewed, or null. It outranks the
+	// stored one until the chip is cleared, and is never persisted.
+	readUrlTerm( here, type ) {
+		const q = (
+			here.searchParams.get( 'keyword' ) ||
+			here.searchParams.get( 's' ) ||
+			''
+		).trim();
+		return q ? { q, type: type || this.cfg.defaultType } : null;
+	}
+
+	// The stored term would narrow a page that is filtered without one.
+	currentLast() {
+		return this.urlLast || ( this.urlFiltered ? null : readLast() );
 	}
 
 	bind() {
@@ -227,7 +242,7 @@ class SearchBlock {
 			return;
 		}
 
-		const last = this.urlLast || readLast();
+		const last = this.currentLast();
 		if ( ! last ) {
 			// Restore original placeholder if a chip was previously rendered (e.g. cross-tab clear).
 			placeholderEl.textContent =
@@ -268,24 +283,26 @@ class SearchBlock {
 		SearchBlock.openInstance = this;
 		setTimeout( () => this.modal && this.modal.input.focus(), 0 );
 		if ( ! this.cfg.disableLive ) {
-			this.renderResults( [], '', this.activeType );
+			if ( this.filters.params( this.activeType ).length ) {
+				// Filtered from the URL: nothing is known until the fetch returns.
+				this.modal.results.innerHTML =
+					'<li class="aucteeno-search-modal__empty">Loading…</li>';
+			} else {
+				this.renderResults( [], '', this.activeType );
+			}
 		}
 		this.renderRecent();
 		// Re-read the stored chip on every open so reopening the modal still
 		// pre-fills the term (don't rely on this.lastChip which is consumed once).
-		const last = this.urlLast || readLast();
+		const last = this.currentLast();
 		if ( last ) {
-			this.activeType = last.type;
-			this.modal.toggleBtns.forEach( ( b ) =>
-				b.setAttribute(
-					'aria-checked',
-					String( b.dataset.type === last.type )
-				)
-			);
+			this.showType( last.type );
 			this.modal.input.value = last.q;
 			if ( ! this.cfg.disableLive ) {
 				this.fetchNow( last.q, last !== this.urlLast );
 			}
+		} else if ( this.filters.params( this.activeType ).length ) {
+			this.fetchNow( '' );
 		}
 		this.lastChip = null;
 		document.addEventListener( 'keydown', this.onKeydown );
@@ -358,7 +375,7 @@ class SearchBlock {
 		}
 		if ( e.key === 'Tab' ) {
 			const focusables = this.modal.root.querySelectorAll(
-				'input, button, a[href], [tabindex]:not([tabindex="-1"])'
+				'input, select, button, a[href], [tabindex]:not([tabindex="-1"])'
 			);
 			const visible = [ ...focusables ].filter(
 				( el ) => ! el.hidden && el.offsetParent !== null
@@ -431,6 +448,16 @@ class SearchBlock {
 		const spinner = root.querySelector( '.aucteeno-search-modal__spinner' );
 		const status = root.querySelector( '.aucteeno-search-modal__status' );
 
+		if ( this.cfg.fields.length ) {
+			results.before(
+				this.filters.build(
+					() => this.onInputChange( input.value ),
+					() => this.submitSearch()
+				)
+			);
+			this.filters.showType( this.activeType );
+		}
+
 		if ( this.cfg.disableLive ) {
 			root.classList.add( 'is-live-disabled' );
 			results.hidden = true;
@@ -479,13 +506,18 @@ class SearchBlock {
 		if ( t !== 'items' && t !== 'auctions' ) {
 			return;
 		}
-		this.activeType = t;
-		this.modal.toggleBtns.forEach( ( b ) =>
-			b.setAttribute( 'aria-checked', String( b.dataset.type === t ) )
-		);
+		this.showType( t );
 		if ( ! this.cfg.disableLive ) {
 			this.fetchNow( this.modal.input.value );
 		}
+	}
+
+	showType( type ) {
+		this.activeType = type;
+		this.modal.toggleBtns.forEach( ( b ) =>
+			b.setAttribute( 'aria-checked', String( b.dataset.type === type ) )
+		);
+		this.filters.showType( type );
 	}
 
 	onInputChange( value ) {
@@ -527,7 +559,8 @@ class SearchBlock {
 		const fetchKey = Symbol( 'fetch' );
 		this.lastFetchKey = fetchKey;
 
-		if ( q === '' ) {
+		const filters = this.filters.params( type );
+		if ( q === '' && filters.length === 0 ) {
 			this.renderResults( [], q, type );
 			return;
 		}
@@ -538,11 +571,15 @@ class SearchBlock {
 		url.searchParams.set( 'format', 'search_row' );
 		url.searchParams.set( 'sort', this.cfg.orderBy[ type ] );
 		url.searchParams.set( 'per_page', String( this.cfg.perPage[ type ] ) );
+		filters.forEach( ( [ key, arg ] ) => url.searchParams.set( key, arg ) );
 
 		let data = [];
 		try {
 			const res = await fetch( url, {
-				headers: { 'X-WP-Nonce': this.cfg.restNonce },
+				// Only logged-in visitors get a nonce; the lists are public.
+				headers: this.cfg.restNonce
+					? { 'X-WP-Nonce': this.cfg.restNonce }
+					: {},
 				signal: controller.signal,
 			} );
 			if ( ! res.ok ) {
@@ -607,13 +644,7 @@ class SearchBlock {
 				if ( this.busy ) {
 					return;
 				}
-				this.activeType = entry.type;
-				this.modal.toggleBtns.forEach( ( b ) =>
-					b.setAttribute(
-						'aria-checked',
-						String( b.dataset.type === entry.type )
-					)
-				);
+				this.showType( entry.type );
 				this.modal.input.value = entry.q;
 				if ( this.cfg.disableLive ) {
 					this.submitSearch();
@@ -642,7 +673,12 @@ class SearchBlock {
 			return '';
 		}
 		const u = new URL( pageUrl, window.location.origin );
-		u.searchParams.set( 'keyword', q );
+		if ( q ) {
+			u.searchParams.set( 'keyword', q );
+		}
+		this.filters
+			.params( type )
+			.forEach( ( [ key, value ] ) => u.searchParams.set( key, value ) );
 		return u.toString();
 	}
 
@@ -650,13 +686,13 @@ class SearchBlock {
 		const ul = this.modal.results;
 		ul.innerHTML = '';
 
-		if ( q === '' ) {
+		const filtered = this.filters.params( type ).length > 0;
+		if ( q === '' && ! filtered ) {
 			ul.innerHTML =
 				'<li class="aucteeno-search-modal__empty">Start typing to search…</li>';
 		} else if ( ! rows || rows.length === 0 ) {
-			ul.innerHTML = `<li class="aucteeno-search-modal__no-results">No results for "${ this.escape(
-				q
-			) }"</li>`;
+			const what = q ? `"${ this.escape( q ) }"` : 'these filters';
+			ul.innerHTML = `<li class="aucteeno-search-modal__no-results">No results for ${ what }</li>`;
 		} else {
 			rows.forEach( ( row ) => {
 				const li = document.createElement( 'li' );
@@ -821,6 +857,7 @@ class SearchBlock {
 		m.toggleBtns.forEach( ( b ) => {
 			b.disabled = true;
 		} );
+		this.filters.setDisabled( true );
 		m.submitIcon.hidden = true;
 		m.spinner.hidden = false;
 		m.status.hidden = false;
@@ -839,6 +876,7 @@ class SearchBlock {
 		m.toggleBtns.forEach( ( b ) => {
 			b.disabled = false;
 		} );
+		this.filters.setDisabled( false );
 		m.submitIcon.hidden = false;
 		m.spinner.hidden = true;
 		m.status.hidden = true;
@@ -850,7 +888,7 @@ class SearchBlock {
 		}
 		const q = ( this.modal.input.value || '' ).trim();
 		const type = this.activeType;
-		if ( q === '' ) {
+		if ( q === '' && this.filters.params( type ).length === 0 ) {
 			// True no-op: leave any pending debounced fetchNow('') to run on its
 			// own schedule and clear the list. Aborting it here (as an earlier
 			// version of this method did) kills that pending reset without
@@ -881,7 +919,7 @@ class SearchBlock {
 		if ( url ) {
 			pushRecent( q, type );
 			writeLast( q, type );
-			if ( this.cfg.analytics ) {
+			if ( this.cfg.analytics && q ) {
 				trackSearch( q, type );
 			}
 			this.setBusy();

@@ -1202,11 +1202,12 @@ class REST_Controller extends WP_REST_Controller {
 
 		return array(
 			'id'        => $id,
-			'title'     => (string) ( $row['title'] ?? '' ),
+			// Plain text: the modal escapes it itself, so entities would show literally.
+			'title'     => html_entity_decode( (string) ( $row['title'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 			'image_url' => $image,
 			'ends_at'   => (int) ( $row['bidding_ends_at'] ?? 0 ),
 			'permalink' => (string) ( $row['permalink'] ?? '' ),
-			'location'  => $this->format_location( $row ),
+			'location'  => html_entity_decode( $this->format_location( $row ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 		);
 	}
 

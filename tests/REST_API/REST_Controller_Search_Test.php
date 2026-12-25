@@ -142,4 +142,17 @@ class REST_Controller_Search_Test extends TestCase {
 		$this->assertSame( 0, $result['id'] );
 		$this->assertSame( 'https://example.com/placeholder.png', $result['image_url'] );
 	}
+
+	public function test_decodes_html_entities_in_title_and_location(): void {
+		$row = array(
+			'title'         => 'Tools &amp; Parts &#8211; Bob&#039;s &quot;Lot&quot;',
+			'image_url'     => 'https://example.com/thumb.jpg',
+			'location_city' => 'Val-d&apos;Or &amp; Area',
+		);
+
+		$result = $this->method->invoke( $this->controller, $row );
+
+		$this->assertSame( "Tools & Parts \u{2013} Bob's \"Lot\"", $result['title'] );
+		$this->assertSame( "Val-d'Or & Area", $result['location'] );
+	}
 }

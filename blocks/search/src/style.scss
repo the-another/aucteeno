@@ -108,6 +108,7 @@ body.admin-bar .aucteeno-search-modal__panel {
 	display: flex;
 	flex: 1;
 	flex-direction: column;
+	min-width: 0;
 	min-height: 0;
 }
 
@@ -145,7 +146,8 @@ body.admin-bar .aucteeno-search-modal__panel {
 }
 
 .aucteeno-search-modal__input {
-	flex: 1 1 100%;
+	/* Leaves room for the submit button on the same row. */
+	flex: 1 1 calc(100% - 44px - 0.5em);
 	min-width: 0;
 	height: 44px;
 	padding: 0 4px;
@@ -296,6 +298,106 @@ body.admin-bar .aucteeno-search-modal__panel {
 .aucteeno-search-modal__type-toggle button[aria-checked="true"] {
 	background: var(--ats-accent);
 	color: var(--ats-accent-fg);
+}
+
+/* Filters under the input: two columns on mobile, an even grid from tablet up. */
+.aucteeno-search-modal__filters {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.6em 0.75em;
+	padding: 0.75em 0.9em;
+	background: var(--ats-bg-alt);
+	border-bottom: 1px solid var(--ats-border);
+}
+
+/* :not([hidden]) keeps the UA's [hidden] rule working. */
+.aucteeno-search-modal__filter:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5em;
+	min-width: 0;
+}
+
+.aucteeno-search-modal__filter.is-daterange:not([hidden]) {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.6em 0.75em;
+	grid-column: 1 / -1;
+}
+
+/* The mode, and a single day or month, take the whole row; From and To share one. */
+.aucteeno-search-modal__field:first-child,
+.aucteeno-search-modal__field[data-mode="day"],
+.aucteeno-search-modal__field[data-mode="month"] {
+	grid-column: 1 / -1;
+}
+
+.aucteeno-search-modal__field:not([hidden]) {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25em;
+	min-width: 0;
+	margin: 0;
+}
+
+.aucteeno-search-modal__field > span {
+	color: var(--ats-text-muted);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.2;
+}
+
+/* Two classes deep so theme form styles don't win. 16px stops iOS zooming on focus. */
+.aucteeno-search-modal .aucteeno-search-modal__field select,
+.aucteeno-search-modal .aucteeno-search-modal__field input {
+	width: 100%;
+	height: 40px;
+	margin: 0;
+	padding: 0 0.6em;
+	background-color: var(--ats-bg);
+	border: 1px solid var(--ats-border);
+	border-radius: 4px;
+	box-shadow: none;
+	color: var(--ats-text);
+	font-family: inherit;
+	font-size: 16px;
+	line-height: 1.2;
+}
+
+.aucteeno-search-modal .aucteeno-search-modal__field select {
+	padding-right: 1.8em;
+	text-overflow: ellipsis;
+}
+
+.aucteeno-search-modal .aucteeno-search-modal__field select:focus,
+.aucteeno-search-modal .aucteeno-search-modal__field input:focus {
+	border-color: var(--ats-accent);
+	outline: 1px solid var(--ats-accent);
+}
+
+.aucteeno-search-modal__filters-clear {
+	grid-column: 1 / -1;
+	justify-self: start;
+	padding: 0.4em 0;
+	background: transparent;
+	border: 0;
+	color: var(--ats-accent);
+	font-size: 0.85em;
+	cursor: pointer;
+}
+
+.aucteeno-search-modal__filters-clear[hidden] {
+	display: none;
+}
+
+.aucteeno-search-modal__filters-clear:hover,
+.aucteeno-search-modal__filters-clear:focus {
+	color: var(--ats-accent-hover);
+	text-decoration: underline;
+}
+
+.aucteeno-search-modal.is-busy .aucteeno-search-modal__filters {
+	opacity: 0.6;
 }
 
 /* Result list */
@@ -475,6 +577,40 @@ body.admin-bar .aucteeno-search-modal__panel {
 		padding: 0.7em 1.4em;
 	}
 
+	/* Even columns; dense flow fills the cell a wide date filter leaves behind. */
+	.aucteeno-search-modal__filters {
+		grid-template-columns: repeat(auto-fill, minmax(10em, 1fr));
+		grid-auto-flow: row dense;
+		align-items: end;
+		padding: 0.75em 1.5em 0.9em;
+	}
+
+	/* The date filter takes one column per visible input. */
+	.aucteeno-search-modal__filter.is-daterange:not([hidden]) {
+		grid-column: span 1;
+		grid-template-columns: none;
+		grid-auto-flow: column;
+		grid-auto-columns: minmax(0, 1fr);
+	}
+
+	.aucteeno-search-modal__filter.is-daterange:has([data-mode="day"]:not([hidden]), [data-mode="month"]:not([hidden])) {
+		grid-column: span 2;
+	}
+
+	.aucteeno-search-modal__filter.is-daterange:has([data-mode="range"]:not([hidden])) {
+		grid-column: span 3;
+	}
+
+	.aucteeno-search-modal__filter.is-daterange .aucteeno-search-modal__field {
+		grid-column: auto;
+	}
+
+	.aucteeno-search-modal__filters-clear {
+		grid-column: auto;
+		height: 40px;
+		padding: 0 0.25em;
+	}
+
 	.aucteeno-search-modal__results {
 		flex: none;
 		max-height: 65vh;
@@ -509,7 +645,7 @@ body.admin-bar .aucteeno-search-modal__panel {
 
 	.aucteeno-search-modal__panel {
 		display: grid;
-		grid-template-columns: 1fr 280px;
+		grid-template-columns: minmax(0, 1fr) 280px;
 	}
 
 	.aucteeno-search-modal__recent {
