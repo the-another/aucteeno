@@ -282,4 +282,38 @@ class Search_Render_Test extends TestCase {
 		$this->assertStringContainsString( 'data-rest-root=', $html );
 		$this->assertStringNotContainsString( 'data-disable-live-results', $html );
 	}
+	public function test_passes_searchable_and_depth_for_selects(): void {
+		\Brain\Monkey\Filters\expectApplied( 'aucteeno_search_filter_fields' )->andReturn(
+			array(
+				array(
+					'type'       => 'select',
+					'key'        => 'category',
+					'label'      => 'Category',
+					'types'      => array( 'items' ),
+					'searchable' => true,
+					'options'    => array(
+						array( 'value' => 'farm', 'label' => 'Farm', 'depth' => 0 ),
+						array( 'value' => 'balers', 'label' => 'Balers', 'depth' => 1 ),
+					),
+				),
+				array(
+					'type'       => 'select',
+					'key'        => 'other',
+					'label'      => 'Other',
+					'types'      => array( 'items' ),
+					'searchable' => 'yes',
+					'options'    => array( array( 'value' => 'a', 'label' => 'A', 'depth' => 'x' ) ),
+				),
+			)
+		);
+
+		$fields = $this->fields_in( $this->run_render( array() ) );
+
+		self::assertTrue( $fields[0]['searchable'] );
+		self::assertArrayNotHasKey( 'depth', $fields[0]['options'][0] );
+		self::assertSame( 1, $fields[0]['options'][1]['depth'] );
+		self::assertArrayNotHasKey( 'searchable', $fields[1] );
+		self::assertArrayNotHasKey( 'depth', $fields[1]['options'][0] );
+	}
+
 }

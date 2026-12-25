@@ -3,6 +3,7 @@
  */
 
 import { toRange, fromRange } from './date-range';
+import { buildCombobox } from './combobox';
 
 const MODES = [
 	[ '', 'Any' ],
@@ -133,6 +134,18 @@ export class Filters {
 
 			if ( field.type === 'daterange' ) {
 				this.buildDate( group, field, i, onChange );
+			} else if ( field.type === 'select' && field.searchable ) {
+				const { wrapper, input } = buildCombobox(
+					field,
+					() => this.values[ i ],
+					( value ) => {
+						this.values[ i ] = value;
+						this.update();
+						onChange();
+					}
+				);
+				input.dataset.filter = field.key;
+				group.appendChild( wrapper );
 			} else {
 				const control =
 					field.type === 'select'
@@ -220,6 +233,7 @@ export class Filters {
 		);
 		this.box?.querySelectorAll( '[data-filter]' ).forEach( ( control ) => {
 			control.value = '';
+			control.removeAttribute( 'title' );
 		} );
 		this.update();
 	}

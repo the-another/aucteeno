@@ -53,7 +53,8 @@ $disable_live = (bool) ( $attributes['disableLiveResults'] ?? true );
  * Filters the fields offered under the search input. Live results are on when there are any.
  *
  * Each field has `type` ('select', 'number' or 'daterange'), `label`, `types` ('items', 'auctions')
- * and `key` (the URL argument); a select also has `options` (`value`, `label`), and a daterange has
+ * and `key` (the URL argument); a select also has `options` (`value`, `label`, and `depth` for a
+ * nested one, listed after its parent) and may set `searchable` to true; a daterange has
  * `from_key` and `to_key` (Unix seconds, start inclusive, end exclusive) instead of `key`.
  *
  * @since 1.14.0
@@ -97,11 +98,19 @@ foreach ( $raw_fields as $field ) {
 			$value = $plain_text( $option['value'] ?? '' );
 			$label = $plain_text( $option['label'] ?? '' );
 			if ( '' !== $value && '' !== $label ) {
-				$clean['options'][] = compact( 'value', 'label' );
+				$item  = compact( 'value', 'label' );
+				$depth = $option['depth'] ?? 0;
+				if ( is_int( $depth ) && $depth > 0 ) {
+					$item['depth'] = $depth;
+				}
+				$clean['options'][] = $item;
 			}
 		}
 		if ( ! $clean['options'] ) {
 			continue;
+		}
+		if ( true === ( $field['searchable'] ?? false ) ) {
+			$clean['searchable'] = true;
 		}
 	}
 	$filter_fields[] = $clean;

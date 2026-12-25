@@ -375,6 +375,65 @@ body.admin-bar .aucteeno-search-modal__panel {
 	outline: 1px solid var(--ats-accent);
 }
 
+/* Searchable select. combobox.js places the list against the input. */
+.aucteeno-search-modal__combo {
+	position: relative;
+}
+
+.aucteeno-search-modal__combo label > span {
+	display: block;
+	color: var(--ats-text-muted);
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.2;
+}
+
+.aucteeno-search-modal .aucteeno-search-modal__combo input {
+	text-overflow: ellipsis;
+}
+
+.aucteeno-search-modal .aucteeno-search-modal__options {
+	position: fixed;
+	z-index: 2;
+	margin: 0;
+	padding: 4px 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	list-style: none;
+	background: var(--ats-bg);
+	border: 1px solid var(--ats-border);
+	border-radius: 4px;
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+	font-size: 15px;
+}
+
+.aucteeno-search-modal__options[hidden] {
+	display: none;
+}
+
+.aucteeno-search-modal__options li {
+	margin: 0;
+	padding: 0.5em 0.6em;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+	cursor: pointer;
+}
+
+.aucteeno-search-modal__options li.is-chosen {
+	font-weight: 700;
+}
+
+.aucteeno-search-modal__options li:hover,
+.aucteeno-search-modal__options li.is-active {
+	background: var(--ats-bg-alt);
+	color: var(--ats-accent);
+}
+
+.aucteeno-search-modal__options li.is-none {
+	color: var(--ats-text-muted);
+	cursor: default;
+}
+
 .aucteeno-search-modal__filters-clear {
 	grid-column: 1 / -1;
 	justify-self: start;
@@ -516,6 +575,44 @@ body.admin-bar .aucteeno-search-modal__panel {
 	padding: 0.75em 0.9em 1em;
 	border-top: 1px solid var(--ats-border);
 	background: var(--ats-bg);
+}
+
+/* Phones: input, submit and close share row 1; the type toggle takes row 2.
+ * Compound selectors so theme button/input styles (e.g. width: 100%) don't win. */
+@media (max-width: #{$break-small - 0.02rem}) {
+
+	.aucteeno-search-modal input.aucteeno-search-modal__input {
+		flex: 1 1 0;
+		width: auto;
+		margin: 0;
+	}
+
+	.aucteeno-search-modal button.aucteeno-search-modal__submit {
+		flex: 0 0 44px;
+		width: 44px;
+		min-width: 0;
+		margin: 0;
+	}
+
+	/* Spans under the close button too, past the header's right padding. */
+	.aucteeno-search-modal .aucteeno-search-modal__type-toggle {
+		flex: 0 0 calc(100% + 56px - 0.75em);
+		margin-right: calc(0.75em - 56px);
+	}
+
+	.aucteeno-search-modal .aucteeno-search-modal__type-toggle button {
+		width: auto;
+		margin: 0;
+	}
+
+	/* Centre on the input row. */
+	.aucteeno-search-modal button.aucteeno-search-modal__close {
+		top: calc(0.5em - 2px);
+		width: 48px;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+	}
 }
 
 /* Tablet (≥$break-small): floating card with backdrop, single-row header. */

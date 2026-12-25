@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Filter `aucteeno_listing_extra_query_keys` names request parameters to pass to listing queries in `extra`. Paging and infinite scroll keep them.
 - The search block shows the term from the page URL (`keyword` or `s`) in its trigger and input.
 - Filter `aucteeno_search_filter_fields` adds filters under the search box input. They narrow the live results, are kept in the results page URL and are filled from it. With filters, live results are always on.
+- A search filter select with `searchable` set is a searchable dropdown; options may carry a `depth`.
 - The search block sends a REST nonce only for logged-in users, so cached pages don't fail for visitors.
 
 ## 1.5.0
