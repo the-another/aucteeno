@@ -1467,3 +1467,80 @@ describe( 'Aucteeno Search debounce presets', () => {
 		expect( block.cfg.debounceMs ).toBe( 250 );
 	} );
 } );
+
+describe( 'Aucteeno Search term from the page URL', () => {
+	beforeEach( () => localStorage.clear() );
+	afterEach( () => {
+		document.body.innerHTML = '';
+		SearchBlock.openInstance = null;
+		window.history.replaceState( {}, '', '/' );
+		localStorage.clear();
+		jest.useRealTimers();
+	} );
+
+	function makeBlock( url ) {
+		window.history.replaceState( {}, '', url );
+		const root = makeRoot();
+		root.dataset.itemsPageUrl = 'http://localhost/search-items/';
+		root.dataset.auctionsPageUrl = 'http://localhost/search-auctions/';
+		root.innerHTML =
+			'<button class="wp-block-aucteeno-search__trigger" data-original-placeholder="Ph"><span class="wp-block-aucteeno-search__placeholder">Ph</span></button>';
+		return new SearchBlock( root );
+	}
+	const chip = () =>
+		document.querySelector( '.aucteeno-search-chip__text' )?.textContent;
+	const checked = () =>
+		document.querySelector(
+			'.aucteeno-search-modal [aria-checked="true"]'
+		).dataset.type;
+	const store = () =>
+		localStorage.setItem(
+			STORAGE_KEY_LAST,
+			JSON.stringify( { q: 'old', type: 'items', ts: Date.now() } )
+		);
+
+	it( 'fills chip, input and toggle from keyword, over stored state', () => {
+		store();
+		const block = makeBlock( '/search-auctions/page/2/?keyword=%3Cb%3E' );
+		expect( chip() ).toBe( '<b>' );
+		block.open();
+		expect( block.modal.input.value ).toBe( '<b>' );
+		expect( checked() ).toBe( 'auctions' );
+	} );
+
+	it( 'reads s and uses the default type elsewhere', () => {
+		const block = makeBlock( '/?s=lamp' );
+		block.open();
+		expect( block.modal.input.value ).toBe( 'lamp' );
+		expect( checked() ).toBe( 'items' );
+	} );
+
+	it( 'keeps stored state when keyword is empty', () => {
+		store();
+		makeBlock( '/search-auctions/?keyword=' );
+		expect( chip() ).toBe( 'old' );
+	} );
+
+	it( 'clear button drops the URL term for this page view', () => {
+		const block = makeBlock( '/search-items/?keyword=lamp' );
+		document.querySelector( '.aucteeno-search-chip__x' ).click();
+		block.renderChip();
+		expect( chip() ).toBeUndefined();
+		block.open();
+		expect( block.modal.input.value ).toBe( '' );
+	} );
+
+	it( 'does not add the URL term to recent searches', async () => {
+		jest.useFakeTimers();
+		global.fetch = jest.fn().mockResolvedValue( {
+			ok: true,
+			json: async () => [ { title: 'x', ends_at: 0 } ],
+		} );
+		const block = makeBlock( '/search-items/?keyword=lamp' );
+		block.open();
+		await jest.advanceTimersByTimeAsync( 60000 );
+		expect( global.fetch ).toHaveBeenCalled();
+		expect( readRecent() ).toEqual( [] );
+		delete global.fetch;
+	} );
+} );

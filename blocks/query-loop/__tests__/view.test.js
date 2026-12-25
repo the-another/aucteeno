@@ -54,4 +54,10 @@ describe( 'updateURL', () => {
 		updateURL( 2 );
 		expect( current() ).toBe( '/shop/page/2/?s=deere' );
 	} );
+
+	it( 'keeps the keyword', () => {
+		window.history.pushState( {}, '', '/shop/?keyword=deere&x=1' );
+		updateURL( 2 );
+		expect( current() ).toBe( '/shop/page/2/?keyword=deere' );
+	} );
 } );

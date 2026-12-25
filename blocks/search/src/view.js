@@ -120,6 +120,7 @@ class SearchBlock {
 		this.countdownInterval = null;
 		this._returningFocus = false;
 		this.lastChip = null;
+		this.urlLast = this.readUrlTerm();
 		this.busy = false;
 		this.onStorageEvent = ( e ) => {
 			if ( e.key === STORAGE_KEY_LAST ) {
@@ -171,6 +172,37 @@ class SearchBlock {
 		};
 	}
 
+	// The term of the results page being viewed, or null. It outranks the
+	// stored one until the chip is cleared, and is never persisted.
+	readUrlTerm() {
+		const here = new URL( window.location.href );
+		const q = (
+			here.searchParams.get( 'keyword' ) ||
+			here.searchParams.get( 's' ) ||
+			''
+		).trim();
+		if ( ! q ) {
+			return null;
+		}
+		const path = ( u ) =>
+			u.pathname.replace( /\/page\/\d+\/?$/, '' ).replace( /\/$/, '' );
+		const type = Object.keys( this.cfg.pageUrl ).find( ( key ) => {
+			if ( ! this.cfg.pageUrl[ key ] ) {
+				return false;
+			}
+			const page = new URL( this.cfg.pageUrl[ key ], here );
+			// Plain permalinks tell pages apart by query argument, not path.
+			return (
+				path( page ) === path( here ) &&
+				[ ...page.searchParams ].every(
+					( [ name, value ] ) =>
+						here.searchParams.get( name ) === value
+				)
+			);
+		} );
+		return { q, type: type || this.cfg.defaultType };
+	}
+
 	bind() {
 		if ( ! this.trigger ) {
 			return;
@@ -195,7 +227,7 @@ class SearchBlock {
 			return;
 		}
 
-		const last = readLast();
+		const last = this.urlLast || readLast();
 		if ( ! last ) {
 			// Restore original placeholder if a chip was previously rendered (e.g. cross-tab clear).
 			placeholderEl.textContent =
@@ -214,6 +246,7 @@ class SearchBlock {
 		xBtn.addEventListener( 'click', ( e ) => {
 			e.stopPropagation();
 			clearLast();
+			this.urlLast = null;
 			placeholderEl.textContent =
 				this.trigger.dataset.originalPlaceholder || '';
 			this.lastChip = null;
@@ -240,7 +273,7 @@ class SearchBlock {
 		this.renderRecent();
 		// Re-read the stored chip on every open so reopening the modal still
 		// pre-fills the term (don't rely on this.lastChip which is consumed once).
-		const last = readLast();
+		const last = this.urlLast || readLast();
 		if ( last ) {
 			this.activeType = last.type;
 			this.modal.toggleBtns.forEach( ( b ) =>
@@ -251,7 +284,7 @@ class SearchBlock {
 			);
 			this.modal.input.value = last.q;
 			if ( ! this.cfg.disableLive ) {
-				this.fetchNow( last.q );
+				this.fetchNow( last.q, last !== this.urlLast );
 			}
 		}
 		this.lastChip = null;
@@ -472,7 +505,7 @@ class SearchBlock {
 		);
 	}
 
-	async fetchNow( value ) {
+	async fetchNow( value, remember = true ) {
 		// Load-bearing, not redundant: the only guard stopping submitSearch()'s
 		// deliberately-ungated fallback from reaching restRoot below, which
 		// render.php omits entirely (undefined) when live results are off.
@@ -532,7 +565,7 @@ class SearchBlock {
 			return; // modal closed during fetch
 		}
 		this.renderResults( Array.isArray( data ) ? data : [], q, type );
-		if ( Array.isArray( data ) && data.length > 0 ) {
+		if ( remember && Array.isArray( data ) && data.length > 0 ) {
 			this.armPauseTimer( q, type );
 		}
 	}

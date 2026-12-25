@@ -131,6 +131,34 @@ class Listing_Args_Test extends TestCase {
 	}
 
 	/**
+	 * A list item cut by the length limit is dropped.
+	 */
+	public function test_cut_list_item_is_dropped(): void {
+		Filters\expectApplied( 'aucteeno_listing_extra_query_keys' )->andReturn( array( 'partial', 'whole', 'single', 'short' ) );
+		$head = str_repeat( 'a', 195 );
+
+		$args = $this->call(
+			'items',
+			array(
+				'partial' => $head . ',trailers',
+				'whole'   => $head . ',abcd,x',
+				'single'  => str_repeat( 'b', 250 ),
+				'short'   => 'a,b,',
+			)
+		);
+
+		$this->assertSame(
+			array(
+				'partial' => $head,
+				'whole'   => $head . ',abcd',
+				'single'  => str_repeat( 'b', 200 ),
+				'short'   => 'a,b,',
+			),
+			$args['extra']
+		);
+	}
+
+	/**
 	 * Filter applied.
 	 *
 	 * @param string $kind 'items' or 'auctions'.

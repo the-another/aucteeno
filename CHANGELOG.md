@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `aucteeno_lot_price()` global function: the price shown for a lot.
 - Filter `aucteeno_listing_query_args` changes the listing query arguments of the Query Loop block and the `html` and `search_row` REST formats.
 - Filter `aucteeno_listing_extra_query_keys` names request parameters to pass to listing queries in `extra`. Paging and infinite scroll keep them.
+- The search block shows the term from the page URL (`keyword` or `s`) in its trigger and input.
 
 ## 1.5.0
 

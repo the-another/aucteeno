@@ -471,7 +471,13 @@ class REST_Controller extends WP_REST_Controller {
 
 		foreach ( $keys as $key ) {
 			$value = $read( $key );
-			$value = is_scalar( $value ) ? mb_substr( sanitize_text_field( (string) $value ), 0, 200 ) : '';
+			$value = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
+			if ( mb_strlen( $value ) > 200 ) {
+				// A list item cut short could name something else, so drop it.
+				$head  = mb_substr( $value, 0, 201 );
+				$comma = mb_strrpos( $head, ',' );
+				$value = mb_substr( $head, 0, false === $comma ? 200 : $comma );
+			}
 			if ( '' !== $value ) {
 				$extra[ $key ] = $value;
 			}

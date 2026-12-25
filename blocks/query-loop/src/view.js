@@ -104,9 +104,10 @@ export function updateURL( page, extraQuery ) {
 	let baseUrl = window.location.origin + window.location.pathname;
 	baseUrl = baseUrl.replace( /\/page\/\d+\/?$/, '/' );
 
-	// Preserve search query parameter.
+	// Preserve search query parameters.
 	const urlParams = new URLSearchParams( window.location.search );
 	const searchParam = urlParams.get( 's' );
+	const keywordParam = urlParams.get( 'keyword' );
 
 	let newUrl;
 	if ( page > 1 ) {
@@ -120,6 +121,7 @@ export function updateURL( page, extraQuery ) {
 	// Re-add the search and extra parameters if present.
 	const query = Object.entries( {
 		...( searchParam && { s: searchParam } ),
+		...( keywordParam && { keyword: keywordParam } ),
 		...extraQuery,
 	} ).map(
 		( [ key, value ] ) =>
