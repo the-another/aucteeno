@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The search block shows the term from the page URL (`keyword` or `s`) in its trigger and input.
 - Filter `aucteeno_search_filter_fields` adds filters under the search box input. They narrow the live results, are kept in the results page URL and are filled from it. With filters, live results are always on.
 - A search filter select with `searchable` set is a searchable dropdown; options may carry a `depth`.
+- A search filter select may name its empty choice (`empty_label`) and may order instead of filter (`ordering`): "Clear filters" keeps it.
+- Live search shows a spinner while it is pending and dims the previous results.
+- Live results name the auctioneer, with their logo. A closing time more than 7 days away shows as a date in the site's date format. The `search_row` REST format has `ends_date`, `seller_name` and `seller_logo`.
+- While the search modal is open, the page behind it does not scroll.
 - The search block sends a REST nonce only for logged-in users, so cached pages don't fail for visitors.
 
 ## 1.5.0

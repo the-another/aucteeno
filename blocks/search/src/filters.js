@@ -150,7 +150,7 @@ export class Filters {
 				const control =
 					field.type === 'select'
 						? selectOf( [
-								[ '', 'Any' ],
+								[ '', field.empty_label || 'Any' ],
 								...field.options.map( ( o ) => [
 									o.value,
 									o.label,
@@ -227,11 +227,21 @@ export class Filters {
 		} );
 	}
 
+	// Empties the filters; an ordering field is not one.
 	clear() {
-		this.values = this.fields.map( ( field ) =>
-			field.type === 'daterange' ? { mode: '' } : ''
-		);
+		this.values = this.fields.map( ( field, i ) => {
+			if ( field.ordering ) {
+				return this.values[ i ];
+			}
+			return field.type === 'daterange' ? { mode: '' } : '';
+		} );
+		const kept = this.fields
+			.filter( ( f ) => f.ordering )
+			.map( ( f ) => f.key );
 		this.box?.querySelectorAll( '[data-filter]' ).forEach( ( control ) => {
+			if ( kept.includes( control.dataset.filter ) ) {
+				return;
+			}
 			control.value = '';
 			control.removeAttribute( 'title' );
 		} );
@@ -251,7 +261,11 @@ export class Filters {
 		} );
 		this.box.querySelector(
 			'.aucteeno-search-modal__filters-clear'
-		).hidden = this.params().length === 0;
+		).hidden = ! this.fields.some(
+			( field, i ) =>
+				! field.ordering &&
+				this.entries( field, this.values[ i ] ).length
+		);
 	}
 
 	showType( type ) {

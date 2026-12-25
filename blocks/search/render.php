@@ -54,7 +54,9 @@ $disable_live = (bool) ( $attributes['disableLiveResults'] ?? true );
  *
  * Each field has `type` ('select', 'number' or 'daterange'), `label`, `types` ('items', 'auctions')
  * and `key` (the URL argument); a select also has `options` (`value`, `label`, and `depth` for a
- * nested one, listed after its parent) and may set `searchable` to true; a daterange has
+ * nested one, listed after its parent) and may set `searchable` to true, `empty_label` (the text of
+ * its empty choice) and `ordering` to true (it orders rather than filters, so clearing the filters
+ * keeps it); a daterange has
  * `from_key` and `to_key` (Unix seconds, start inclusive, end exclusive) instead of `key`.
  *
  * @since 1.14.0
@@ -111,6 +113,13 @@ foreach ( $raw_fields as $field ) {
 		}
 		if ( true === ( $field['searchable'] ?? false ) ) {
 			$clean['searchable'] = true;
+		}
+		$empty_label = $plain_text( $field['empty_label'] ?? '' );
+		if ( '' !== $empty_label ) {
+			$clean['empty_label'] = $empty_label;
+		}
+		if ( true === ( $field['ordering'] ?? false ) ) {
+			$clean['ordering'] = true;
 		}
 	}
 	$filter_fields[] = $clean;

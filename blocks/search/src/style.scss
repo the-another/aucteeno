@@ -58,6 +58,7 @@ $break-wide: 80rem;       // 1280px
 	font-size: 16px;
 	overflow-x: hidden;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	box-sizing: border-box;
 }
 
@@ -202,7 +203,7 @@ body.admin-bar .aucteeno-search-modal__panel {
 	flex-shrink: 0;
 }
 
-/* Submit-in-flight spinner, swapped in for the submit icon by view.js. */
+/* Spinner of a pending search or redirect, swapped in for the submit icon by view.js. */
 .aucteeno-search-modal__spinner {
 	flex-shrink: 0;
 	box-sizing: border-box;
@@ -467,6 +468,7 @@ body.admin-bar .aucteeno-search-modal__panel {
 	min-height: 0;
 	padding: 0.5em 0;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .aucteeno-search-modal__result {
@@ -484,7 +486,7 @@ body.admin-bar .aucteeno-search-modal__panel {
 	outline: 0;
 }
 
-.aucteeno-search-modal__result img {
+.aucteeno-search-modal__result > img {
 	flex-shrink: 0;
 	width: 48px;
 	height: 48px;
@@ -511,7 +513,41 @@ body.admin-bar .aucteeno-search-modal__panel {
 	white-space: nowrap;
 }
 
+.aucteeno-search-modal__result-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 0.75em;
+	min-width: 0;
+}
+
+.aucteeno-search-modal__result-seller {
+	display: flex;
+	align-items: center;
+	gap: 0.35em;
+	max-width: 100%;
+	min-width: 0;
+	color: var(--ats-text);
+	font-size: 0.85em;
+	line-height: 1.3;
+}
+
+.aucteeno-search-modal__result-seller span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.aucteeno-search-modal__result-seller-logo {
+	flex-shrink: 0;
+	width: 18px;
+	height: 18px;
+	object-fit: cover;
+	border-radius: 50%;
+}
+
 .aucteeno-search-modal__result-location {
+	max-width: 100%;
 	overflow: hidden;
 	color: var(--ats-text-muted);
 	font-size: 0.85em;
@@ -538,6 +574,22 @@ body.admin-bar .aucteeno-search-modal__panel {
 
 .aucteeno-search-modal__result-countdown-value {
 	font-weight: 700;
+}
+
+/* Rows of the previous search, while the next one is pending. */
+.aucteeno-search-modal__results.is-loading .aucteeno-search-modal__result {
+	opacity: 0.5;
+}
+
+/* For screen readers; the spinner says it to the eye. */
+.aucteeno-search-modal__live {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
 }
 
 /* Empty / no-results state */
@@ -575,11 +627,18 @@ body.admin-bar .aucteeno-search-modal__panel {
 	padding: 0.75em 0.9em 1em;
 	border-top: 1px solid var(--ats-border);
 	background: var(--ats-bg);
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 /* Phones: input, submit and close share row 1; the type toggle takes row 2.
  * Compound selectors so theme button/input styles (e.g. width: 100%) don't win. */
 @media (max-width: #{$break-small - 0.02rem}) {
+
+	/* A filter left alone on the last row spans it, so its value isn't cut off. */
+	.aucteeno-search-modal__filter:nth-child(odd of .aucteeno-search-modal__filter:not([hidden], .is-daterange)):not(:has(~ .aucteeno-search-modal__filter:not([hidden]))) {
+		grid-column: 1 / -1;
+	}
 
 	.aucteeno-search-modal input.aucteeno-search-modal__input {
 		flex: 1 1 0;
@@ -612,6 +671,36 @@ body.admin-bar .aucteeno-search-modal__panel {
 		min-width: 0;
 		margin: 0;
 		padding: 0;
+	}
+
+	/* The end date goes under the location, so the title gets the full width. */
+	.aucteeno-search-modal__result {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		row-gap: 0.15em;
+	}
+
+	.aucteeno-search-modal__result > img {
+		grid-row: span 2;
+	}
+
+	.aucteeno-search-modal__result-text,
+	.aucteeno-search-modal__result-countdown {
+		grid-column: 2;
+	}
+
+	.aucteeno-search-modal__result-title {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+
+	.aucteeno-search-modal__result-countdown {
+		flex-direction: row;
+		align-items: baseline;
+		gap: 0.35em;
 	}
 }
 

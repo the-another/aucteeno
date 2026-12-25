@@ -531,7 +531,7 @@ class REST_Controller extends WP_REST_Controller {
 			$args   = $this->listing_args( $request, $args, 'auctions', 'suggest' );
 			$result = Container::get_instance()->get( 'database_auctions' )->query_for_listing( $args );
 			return new WP_REST_Response(
-				array_map( array( $this, 'project_search_row' ), $result['items'] ),
+				$this->project_search_rows( $result['items'] ),
 				200
 			);
 		}
@@ -771,7 +771,7 @@ class REST_Controller extends WP_REST_Controller {
 			$args   = $this->listing_args( $request, $args, 'items', 'suggest' );
 			$result = Container::get_instance()->get( 'database_items' )->query_for_listing( $args );
 			return new WP_REST_Response(
-				array_map( array( $this, 'project_search_row' ), $result['items'] ),
+				$this->project_search_rows( $result['items'] ),
 				200
 			);
 		}
@@ -1176,6 +1176,70 @@ class REST_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Project listing rows for the search box, loading their sellers in one go.
+	 *
+	 * @param array $rows HPS-shaped rows.
+	 * @return array Search rows.
+	 */
+	private function project_search_rows( array $rows ): array {
+		$sellers = array_values( array_unique( array_filter( array_map( 'absint', array_column( $rows, 'user_id' ) ) ) ) );
+		if ( $sellers ) {
+			cache_users( $sellers );
+			$logos = array();
+			foreach ( $sellers as $seller_id ) {
+				$profile = get_user_meta( $seller_id, 'dokan_profile_settings', true );
+				$logos[] = is_array( $profile ) ? absint( $profile['gravatar'] ?? 0 ) : 0;
+			}
+			$logos = array_values( array_unique( array_filter( $logos ) ) );
+			if ( $logos ) {
+				_prime_post_caches( $logos, false, true );
+			}
+		}
+
+		return array_map( array( $this, 'project_search_row' ), $rows );
+	}
+
+	/**
+	 * The public name and logo of a seller, as their store shows them.
+	 *
+	 * @param int $seller_id User ID.
+	 * @return array{seller_name:string,seller_logo:string} Empty strings when unknown.
+	 */
+	private function search_row_seller( int $seller_id ): array {
+		$seller = array(
+			'seller_name' => '',
+			'seller_logo' => '',
+		);
+		if ( $seller_id <= 0 ) {
+			return $seller;
+		}
+
+		// Only the store's own name: a display name can be a login.
+		$profile = get_user_meta( $seller_id, 'dokan_profile_settings', true );
+		$profile = is_array( $profile ) ? $profile : array();
+		$name    = (string) ( $profile['store_name'] ?? '' );
+		if ( '' === $name ) {
+			$name = (string) get_user_meta( $seller_id, 'dokan_store_name', true );
+		}
+		if ( '' === $name ) {
+			return $seller;
+		}
+		$seller['seller_name'] = html_entity_decode( $name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		$logo    = '';
+		$logo_id = absint( $profile['gravatar'] ?? 0 );
+		if ( $logo_id ) {
+			$logo = (string) wp_get_attachment_image_url( $logo_id, 'thumbnail' );
+		} elseif ( function_exists( 'dokan' ) ) {
+			// Synced logos arrive through this filter. An empty default keeps placeholders out.
+			$logo = (string) apply_filters( 'dokan_get_avatar_url', '', dokan()->vendor->get( $seller_id ) );
+		}
+		$seller['seller_logo'] = '' === $logo ? '' : esc_url_raw( $logo );
+
+		return $seller;
+	}
+
+	/**
 	 * Project an HPS row (Database_Auctions/Items::query_for_listing) to the compact
 	 * shape used by the Aucteeno Search modal.
 	 *
@@ -1200,15 +1264,19 @@ class REST_Controller extends WP_REST_Controller {
 			$image = (string) wc_placeholder_img_src( 'thumbnail' );
 		}
 
+		$ends_at = (int) ( $row['bidding_ends_at'] ?? 0 );
+
 		return array(
 			'id'        => $id,
 			// Plain text: the modal escapes it itself, so entities would show literally.
 			'title'     => html_entity_decode( (string) ( $row['title'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 			'image_url' => $image,
-			'ends_at'   => (int) ( $row['bidding_ends_at'] ?? 0 ),
+			'ends_at'   => $ends_at,
+			// The site's date format, as the listing cards use.
+			'ends_date' => $ends_at > 0 ? aucteeno_format_date( $ends_at, 'default' ) : '',
 			'permalink' => (string) ( $row['permalink'] ?? '' ),
 			'location'  => html_entity_decode( $this->format_location( $row ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
-		);
+		) + $this->search_row_seller( absint( $row['user_id'] ?? 0 ) );
 	}
 
 	/**

@@ -282,6 +282,38 @@ class Search_Render_Test extends TestCase {
 		$this->assertStringContainsString( 'data-rest-root=', $html );
 		$this->assertStringNotContainsString( 'data-disable-live-results', $html );
 	}
+	public function test_passes_the_empty_label_and_ordering_flag_of_a_select(): void {
+		\Brain\Monkey\Filters\expectApplied( 'aucteeno_search_filter_fields' )->andReturn(
+			array(
+				array(
+					'type'        => 'select',
+					'key'         => 'order_by',
+					'label'       => 'Order by',
+					'types'       => array( 'items' ),
+					'empty_label' => 'Closing &amp; longest',
+					'ordering'    => true,
+					'options'     => array( array( 'value' => 'soonest', 'label' => 'Soonest' ) ),
+				),
+				array(
+					'type'        => 'select',
+					'key'         => 'b',
+					'label'       => 'B',
+					'types'       => array( 'items' ),
+					'empty_label' => '',
+					'ordering'    => 'yes',
+					'options'     => array( array( 'value' => 'x', 'label' => 'X' ) ),
+				),
+			)
+		);
+
+		$fields = $this->fields_in( $this->run_render( array() ) );
+
+		self::assertSame( 'Closing & longest', $fields[0]['empty_label'] );
+		self::assertTrue( $fields[0]['ordering'] );
+		self::assertArrayNotHasKey( 'empty_label', $fields[1] );
+		self::assertArrayNotHasKey( 'ordering', $fields[1] );
+	}
+
 	public function test_passes_searchable_and_depth_for_selects(): void {
 		\Brain\Monkey\Filters\expectApplied( 'aucteeno_search_filter_fields' )->andReturn(
 			array(

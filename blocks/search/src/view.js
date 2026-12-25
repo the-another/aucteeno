@@ -106,6 +106,40 @@ function trackSearch( q, type ) {
 	}
 }
 
+// Keeps the page behind the modal still. A fixed body also holds on iOS, where
+// `overflow: hidden` does not stop touch scrolling. Returns the release.
+function lockPageScroll() {
+	const { body, documentElement } = document;
+	const top = window.scrollY;
+	const scrollbar = window.innerWidth - documentElement.clientWidth;
+	const before = body.getAttribute( 'style' );
+	// The scrollbar leaves with the scroll; its width stays, so nothing shifts.
+	// jsdom has no layout, hence the clientWidth guard.
+	if ( documentElement.clientWidth && scrollbar > 0 ) {
+		const padding =
+			parseFloat( window.getComputedStyle( body ).paddingRight ) || 0;
+		body.style.paddingRight = `${ padding + scrollbar }px`;
+	}
+	Object.assign( body.style, {
+		position: 'fixed',
+		top: `-${ top }px`,
+		left: '0',
+		right: '0',
+		overflow: 'hidden',
+	} );
+	return () => {
+		if ( before === null ) {
+			body.removeAttribute( 'style' );
+		} else {
+			body.setAttribute( 'style', before );
+		}
+		if ( top > 0 ) {
+			// Instant: a theme's smooth scrolling would replay the way down.
+			window.scrollTo( { top, behavior: 'instant' } );
+		}
+	};
+}
+
 class SearchBlock {
 	constructor( root ) {
 		this.root = root;
@@ -280,6 +314,7 @@ class SearchBlock {
 		}
 		this.modal = this.buildModal();
 		document.body.appendChild( this.modal.root );
+		this.unlockPageScroll = lockPageScroll();
 		SearchBlock.openInstance = this;
 		setTimeout( () => this.modal && this.modal.input.focus(), 0 );
 		if ( ! this.cfg.disableLive ) {
@@ -320,6 +355,7 @@ class SearchBlock {
 		this.abortInFlight();
 		this.modal.root.remove();
 		this.modal = null;
+		this.unlockPageScroll();
 		// The busy DOM just left with the modal; a reopen builds a fresh,
 		// enabled one, so the flag must not survive to block its submits.
 		this.busy = false;
@@ -329,7 +365,7 @@ class SearchBlock {
 		if ( this.trigger ) {
 			// focus() fires synchronously; the flag is cleared before any user-triggered focus event can arrive.
 			this._returningFocus = true;
-			this.trigger.focus();
+			this.trigger.focus( { preventScroll: true } );
 			this._returningFocus = false;
 		}
 	}
@@ -423,6 +459,7 @@ class SearchBlock {
 					<p class="aucteeno-search-modal__status" role="status" hidden>Redirection to search page…</p>
 					<ul class="aucteeno-search-modal__results" role="listbox"></ul>
 					<a class="aucteeno-search-modal__view-all" href="#" hidden>View all results</a>
+					<p class="aucteeno-search-modal__live" role="status"></p>
 					<button type="button" class="aucteeno-search-modal__close" aria-label="Close" data-action="close">✕</button>
 				</div>
 				<aside class="aucteeno-search-modal__recent" aria-label="Recent searches">
@@ -447,6 +484,7 @@ class SearchBlock {
 		);
 		const spinner = root.querySelector( '.aucteeno-search-modal__spinner' );
 		const status = root.querySelector( '.aucteeno-search-modal__status' );
+		const live = root.querySelector( '.aucteeno-search-modal__live' );
 
 		if ( this.cfg.fields.length ) {
 			results.before(
@@ -499,6 +537,7 @@ class SearchBlock {
 			submitIcon,
 			spinner,
 			status,
+			live,
 		};
 	}
 
@@ -531,6 +570,13 @@ class SearchBlock {
 			clearTimeout( this.pendingPauseTimer );
 			this.pendingPauseTimer = null;
 		}
+		// An answer to what was typed before must not show up now.
+		this.abortController?.abort();
+		this.lastFetchKey = null;
+		this.setLoading(
+			value.trim() !== '' ||
+				this.filters.params( this.activeType ).length > 0
+		);
 		this.debounceTimer = setTimeout(
 			() => this.fetchNow( value ),
 			this.cfg.debounceMs
@@ -564,6 +610,8 @@ class SearchBlock {
 			this.renderResults( [], q, type );
 			return;
 		}
+
+		this.setLoading( true );
 
 		// REST internal params: `search`, `sort`, `format=search_row`, `per_page`.
 		const url = new URL( this.cfg.restRoot + type, window.location.origin );
@@ -604,6 +652,28 @@ class SearchBlock {
 		this.renderResults( Array.isArray( data ) ? data : [], q, type );
 		if ( remember && Array.isArray( data ) && data.length > 0 ) {
 			this.armPauseTimer( q, type );
+		}
+	}
+
+	// A live search is pending: a spinner, and the old rows dimmed.
+	setLoading( loading ) {
+		if ( ! this.modal ) {
+			return;
+		}
+		const { results, live, submitIcon, spinner } = this.modal;
+		results.classList.toggle( 'is-loading', loading );
+		results.setAttribute( 'aria-busy', String( loading ) );
+		live.textContent = loading ? 'Searching…' : '';
+		submitIcon.hidden = loading;
+		spinner.hidden = ! loading;
+		if (
+			loading &&
+			! results.querySelector( '.aucteeno-search-modal__result' )
+		) {
+			results.innerHTML =
+				'<li class="aucteeno-search-modal__empty" data-loading>Loading…</li>';
+		} else if ( ! loading ) {
+			results.querySelector( '[data-loading]' )?.remove();
 		}
 	}
 
@@ -683,8 +753,11 @@ class SearchBlock {
 	}
 
 	renderResults( rows, q, type ) {
+		this.setLoading( false );
 		const ul = this.modal.results;
 		ul.innerHTML = '';
+		// The list keeps its scroll position across new content.
+		ul.scrollTop = 0;
 
 		const filtered = this.filters.params( type ).length > 0;
 		if ( q === '' && ! filtered ) {
@@ -698,6 +771,11 @@ class SearchBlock {
 				const li = document.createElement( 'li' );
 				li.className = 'aucteeno-search-modal__result';
 				li.tabIndex = 0;
+				const seller = row.seller_name
+					? `<span class="aucteeno-search-modal__result-seller"><span>${ this.escape(
+							row.seller_name
+					  ) }</span></span>`
+					: '';
 				const location = row.location
 					? `<span class="aucteeno-search-modal__result-location">${ this.escape(
 							row.location
@@ -709,7 +787,7 @@ class SearchBlock {
 					<span class="aucteeno-search-modal__result-title">${ this.escape(
 						row.title
 					) }</span>
-					${ location }
+					<span class="aucteeno-search-modal__result-meta">${ seller }${ location }</span>
 				</div>
 				<span class="aucteeno-search-modal__result-countdown" data-ends-at="${
 					row.ends_at
@@ -718,6 +796,20 @@ class SearchBlock {
 					<span class="aucteeno-search-modal__result-countdown-value"></span>
 				</span>
 			`;
+				// Set as properties: escape() leaves quotes, unsafe in an attribute.
+				li.querySelector( '[data-ends-at]' ).dataset.endsDate =
+					row.ends_date || '';
+				if ( seller && row.seller_logo ) {
+					const logo = document.createElement( 'img' );
+					logo.className =
+						'aucteeno-search-modal__result-seller-logo';
+					logo.alt = '';
+					logo.src = row.seller_logo;
+					logo.addEventListener( 'error', () => logo.remove() );
+					li.querySelector(
+						'.aucteeno-search-modal__result-seller'
+					).prepend( logo );
+				}
 				const navigate = () => this.onResultClick( row, q, type );
 				li.addEventListener( 'click', navigate );
 				li.addEventListener( 'keydown', ( e ) => {
@@ -782,10 +874,14 @@ class SearchBlock {
 						value.textContent = 'Ended';
 					} else {
 						el.classList.remove( 'is-ended' );
+						// Beyond a week the date says more than a count.
+						const date =
+							diff > 7 * 86400 ? el.dataset.endsDate : '';
 						if ( label ) {
 							label.hidden = false;
+							label.textContent = date ? 'Ends on' : 'Ends in';
 						}
-						value.textContent = this.formatDuration( diff );
+						value.textContent = date || this.formatDuration( diff );
 					}
 				} );
 		};
@@ -838,6 +934,7 @@ class SearchBlock {
 			this.pendingPauseTimer = null;
 		}
 		this.lastFetchKey = null;
+		this.setLoading( false );
 	}
 
 	// Freezes the modal while a submit-triggered navigation is in flight:

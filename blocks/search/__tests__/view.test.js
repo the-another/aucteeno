@@ -78,6 +78,19 @@ describe( 'Aucteeno Search modal scaffold', () => {
 		).toBe( 1 );
 	} );
 
+	it( 'scrolls the results back to the top for a new answer', () => {
+		const block = new SearchBlock( makeRoot() );
+		block.open();
+		block.modal.results.scrollTop = 200;
+		block.renderResults(
+			[ { title: 'x', ends_at: 0 } ],
+			'lamp',
+			'items'
+		);
+		expect( block.modal.results.scrollTop ).toBe( 0 );
+		block.close();
+	} );
+
 	it( 'shows empty state when input is empty', () => {
 		const block = new SearchBlock( makeRoot() );
 		block.open();
