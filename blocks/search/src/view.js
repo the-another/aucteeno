@@ -598,6 +598,7 @@ class SearchBlock {
 		this.abortController = controller;
 		// Live listings only, unless the visitor asked for expired ones.
 		this.expired = expired;
+		this.failed = false;
 		// Toggle/refetch must cancel any pending pause-timer (spec: type-toggle clears the timer).
 		if ( this.pendingPauseTimer ) {
 			clearTimeout( this.pendingPauseTimer );
@@ -647,6 +648,8 @@ class SearchBlock {
 			// eslint-disable-next-line no-console
 			console.warn( 'Aucteeno search fetch failed', err );
 			data = [];
+			// Not the same as nothing matching.
+			this.failed = true;
 		}
 
 		if ( this.lastFetchKey !== fetchKey ) {
@@ -775,7 +778,7 @@ class SearchBlock {
 		} else if ( ! rows || rows.length === 0 ) {
 			const what = q ? `"${ this.escape( q ) }"` : 'these filters';
 			ul.innerHTML = `<li class="aucteeno-search-modal__no-results">No results for ${ what }</li>`;
-			if ( ! this.expired ) {
+			if ( ! this.expired && ! this.failed ) {
 				this.offerExpired( q );
 			}
 		} else {

@@ -1610,6 +1610,15 @@ describe( 'Aucteeno Search modal: expired offer', () => {
 		expect( block.modal.viewAll.href ).toMatch( 'expired=1' );
 	} );
 
+	it( 'makes no offer when the live search fails', async () => {
+		const block = open();
+		global.fetch = jest.fn( () => Promise.resolve( { ok: false } ) );
+		const warn = jest.spyOn( console, 'warn' ).mockImplementation();
+		await block.fetchNow( 'tractor' );
+		warn.mockRestore();
+		expect( offer() ).toBeNull();
+	} );
+
 	it( 'makes no second offer when nothing expired matches either', async () => {
 		const block = open();
 		global.fetch = jest.fn( () => answer( [] ) );

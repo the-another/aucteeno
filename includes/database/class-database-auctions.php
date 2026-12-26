@@ -27,6 +27,13 @@ class Database_Auctions {
 	private const TABLE_NAME = 'aucteeno_auctions';
 
 	/**
+	 * Most expired listings a title search counts.
+	 *
+	 * @var int
+	 */
+	private const EXPIRED_SEARCH_COUNT_CAP = 1000;
+
+	/**
 	 * Cache group for expired counts.
 	 *
 	 * @var string
@@ -647,6 +654,22 @@ class Database_Auctions {
 			AND a.bidding_status = 30
 			AND a.bidding_ends_at <= UNIX_TIMESTAMP()
 		";
+
+		// A title search needs the posts table. Counting stops at the cap: most listings are expired.
+		if ( str_contains( $base_where_sql, 'p.' ) ) {
+			$posts_table = $wpdb->posts;
+			$cap         = self::EXPIRED_SEARCH_COUNT_CAP;
+			$expired_sql = "
+				SELECT COUNT(*) FROM (
+					SELECT 1 FROM {$table_name} a
+					INNER JOIN {$posts_table} p ON a.auction_id = p.ID AND p.post_status = 'publish'
+					WHERE {$base_where_sql}
+					AND a.bidding_status = 30
+					AND a.bidding_ends_at <= UNIX_TIMESTAMP()
+					LIMIT {$cap}
+				) capped
+			";
+		}
 
 		if ( ! empty( $where_values ) ) {
 			$expired_sql = $wpdb->prepare( $expired_sql, $where_values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared

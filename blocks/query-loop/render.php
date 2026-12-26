@@ -607,8 +607,10 @@ if ( ! empty( $items ) ) {
 
 	// A search or filter that matches nothing live can be widened. Relative, so a brand domain is kept.
 	$expired_url = '';
-	if ( ! $include_expired && ! $has_product_ids && ( '' !== $search_query || $extra_query ) ) {
-		$expired_url = add_query_arg( 'expired', '1', remove_query_arg( 'paged', $request_uri ) );
+	// An empty page past the last one is not an empty search.
+	if ( ! $include_expired && ! $has_product_ids && 0 === (int) $total_items && ( '' !== $search_query || $extra_query ) ) {
+		$first_page  = preg_replace( '#/page/\d+/?#', '/', $request_uri );
+		$expired_url = add_query_arg( 'expired', '1', remove_query_arg( 'paged', $first_page ) );
 	}
 	?>
 	<div <?php echo $wrapper_attributes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>

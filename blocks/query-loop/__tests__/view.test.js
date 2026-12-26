@@ -84,3 +84,11 @@ describe( 'updateURL', () => {
 		expect( current() ).toBe( '/shop/page/2/?keyword=deere' );
 	} );
 } );
+
+describe( 'updateURL with expired listings', () => {
+	it( 'keeps expired mode across pages', () => {
+		window.history.pushState( {}, '', '/search-items/?keyword=x&expired=1' );
+		updateURL( 2 );
+		expect( window.location.search ).toBe( '?keyword=x&expired=1' );
+	} );
+} );
