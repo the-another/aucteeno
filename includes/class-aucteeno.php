@@ -392,6 +392,7 @@ class Aucteeno {
 	public function register_rest_api(): void {
 		$rest_controller = new REST_API\REST_Controller();
 		$rest_controller->register_routes();
+		add_filter( 'rest_post_dispatch', array( $rest_controller, 'prevent_error_caching' ), 10, 3 );
 	}
 
 	/**

@@ -309,6 +309,37 @@ class REST_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Keep page caches from storing an error response of these routes.
+	 *
+	 * Hooked to rest_post_dispatch, which also sees authentication errors.
+	 *
+	 * @param WP_REST_Response $response Response.
+	 * @param mixed            $server   REST server.
+	 * @param WP_REST_Request  $request  Request object.
+	 * @return WP_REST_Response
+	 */
+	public function prevent_error_caching( $response, $server, $request ) {
+		if ( $response->get_status() < 400 || 0 !== stripos( $request->get_route() . '/', '/' . $this->namespace . '/' ) ) {
+			return $response;
+		}
+
+		do_action( 'litespeed_control_set_nocache', 'aucteeno REST error' );
+
+		// Also sent at once: an enveloped response drops the headers set on this object.
+		nocache_headers();
+		if ( ! headers_sent() ) {
+			header( 'X-LiteSpeed-Cache-Control: no-cache' );
+		}
+
+		foreach ( array_filter( wp_get_nocache_headers() ) as $name => $value ) {
+			$response->header( $name, $value );
+		}
+		$response->header( 'X-LiteSpeed-Cache-Control', 'no-cache' );
+
+		return $response;
+	}
+
+	/**
 	 * Check if user can get items.
 	 *
 	 * Allows public access since auctions/items are public listings.
@@ -455,6 +486,59 @@ class REST_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Read the request parameters that extensions registered for listing queries.
+	 *
+	 * @param callable $read Returns the unslashed value of a parameter, or null.
+	 * @return array Sanitized values by key, each at most 200 characters.
+	 */
+	public static function extra_query( callable $read ): array {
+		/**
+		 * Filters the request parameters passed to listing queries in `extra`.
+		 *
+		 * @param array $keys Parameter names.
+		 */
+		$keys  = apply_filters( 'aucteeno_listing_extra_query_keys', array() );
+		$extra = array();
+
+		foreach ( $keys as $key ) {
+			$value = $read( $key );
+			$value = is_scalar( $value ) ? sanitize_text_field( (string) $value ) : '';
+			if ( mb_strlen( $value ) > 200 ) {
+				// A list item cut short could name something else, so drop it.
+				$head  = mb_substr( $value, 0, 201 );
+				$comma = mb_strrpos( $head, ',' );
+				$value = mb_substr( $head, 0, false === $comma ? 200 : $comma );
+			}
+			if ( '' !== $value ) {
+				$extra[ $key ] = $value;
+			}
+		}
+
+		return $extra;
+	}
+
+	/**
+	 * Add the context and extra parameters to a list request's query arguments.
+	 *
+	 * @param WP_REST_Request $request Request object.
+	 * @param array           $args    Query arguments.
+	 * @param string          $kind    'auctions' or 'items'.
+	 * @param string          $context 'listing' or 'suggest'.
+	 * @return array Query arguments.
+	 */
+	private function listing_args( $request, array $args, string $kind, string $context ): array {
+		$args['context'] = $context;
+
+		$extra = self::extra_query( static fn( string $key ) => $request->get_param( $key ) );
+		if ( $extra ) {
+			$args['extra'] = $extra;
+		}
+
+		/** This filter is documented in blocks/query-loop/render.php */
+		return apply_filters( 'aucteeno_listing_query_args', $args, $kind, 'rest' );
+	}
+
+	/**
 	 * Get auctions.
 	 *
 	 * Returns HTML fragments by default, full JSON if format=json, or compact rows if format=search_row.
@@ -475,9 +559,10 @@ class REST_Controller extends WP_REST_Controller {
 				'search'          => $request->get_param( 'search' ) ?? '',
 				'include_expired' => false,
 			);
+			$args   = $this->listing_args( $request, $args, 'auctions', 'suggest' );
 			$result = Container::get_instance()->get( 'database_auctions' )->query_for_listing( $args );
 			return new WP_REST_Response(
-				array_map( array( $this, 'project_search_row' ), $result['items'] ),
+				$this->project_search_rows( $result['items'] ),
 				200
 			);
 		}
@@ -562,6 +647,7 @@ class REST_Controller extends WP_REST_Controller {
 			$args['product_ids'] = array_map( 'absint', explode( ',', $product_ids_param ) );
 		}
 
+		$args   = $this->listing_args( $request, $args, 'auctions', 'listing' );
 		$result = Container::get_instance()->get( 'database_auctions' )->query_for_listing( $args );
 
 		// Parse block template if provided.
@@ -713,9 +799,10 @@ class REST_Controller extends WP_REST_Controller {
 				'search'          => $request->get_param( 'search' ) ?? '',
 				'include_expired' => false,
 			);
+			$args   = $this->listing_args( $request, $args, 'items', 'suggest' );
 			$result = Container::get_instance()->get( 'database_items' )->query_for_listing( $args );
 			return new WP_REST_Response(
-				array_map( array( $this, 'project_search_row' ), $result['items'] ),
+				$this->project_search_rows( $result['items'] ),
 				200
 			);
 		}
@@ -810,6 +897,7 @@ class REST_Controller extends WP_REST_Controller {
 			$args['product_ids'] = array_map( 'absint', explode( ',', $product_ids_param ) );
 		}
 
+		$args   = $this->listing_args( $request, $args, 'items', 'listing' );
 		$result = Container::get_instance()->get( 'database_items' )->query_for_listing( $args );
 
 		// Parse block template if provided.
@@ -1119,6 +1207,70 @@ class REST_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Project listing rows for the search box, loading their sellers in one go.
+	 *
+	 * @param array $rows HPS-shaped rows.
+	 * @return array Search rows.
+	 */
+	private function project_search_rows( array $rows ): array {
+		$sellers = array_values( array_unique( array_filter( array_map( 'absint', array_column( $rows, 'user_id' ) ) ) ) );
+		if ( $sellers ) {
+			cache_users( $sellers );
+			$logos = array();
+			foreach ( $sellers as $seller_id ) {
+				$profile = get_user_meta( $seller_id, 'dokan_profile_settings', true );
+				$logos[] = is_array( $profile ) ? absint( $profile['gravatar'] ?? 0 ) : 0;
+			}
+			$logos = array_values( array_unique( array_filter( $logos ) ) );
+			if ( $logos ) {
+				_prime_post_caches( $logos, false, true );
+			}
+		}
+
+		return array_map( array( $this, 'project_search_row' ), $rows );
+	}
+
+	/**
+	 * The public name and logo of a seller, as their store shows them.
+	 *
+	 * @param int $seller_id User ID.
+	 * @return array{seller_name:string,seller_logo:string} Empty strings when unknown.
+	 */
+	private function search_row_seller( int $seller_id ): array {
+		$seller = array(
+			'seller_name' => '',
+			'seller_logo' => '',
+		);
+		if ( $seller_id <= 0 ) {
+			return $seller;
+		}
+
+		// Only the store's own name: a display name can be a login.
+		$profile = get_user_meta( $seller_id, 'dokan_profile_settings', true );
+		$profile = is_array( $profile ) ? $profile : array();
+		$name    = (string) ( $profile['store_name'] ?? '' );
+		if ( '' === $name ) {
+			$name = (string) get_user_meta( $seller_id, 'dokan_store_name', true );
+		}
+		if ( '' === $name ) {
+			return $seller;
+		}
+		$seller['seller_name'] = html_entity_decode( $name, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+
+		$logo    = '';
+		$logo_id = absint( $profile['gravatar'] ?? 0 );
+		if ( $logo_id ) {
+			$logo = (string) wp_get_attachment_image_url( $logo_id, 'thumbnail' );
+		} elseif ( function_exists( 'dokan' ) ) {
+			// Synced logos arrive through this filter. An empty default keeps placeholders out.
+			$logo = (string) apply_filters( 'dokan_get_avatar_url', '', dokan()->vendor->get( $seller_id ) );
+		}
+		$seller['seller_logo'] = '' === $logo ? '' : esc_url_raw( $logo );
+
+		return $seller;
+	}
+
+	/**
 	 * Project an HPS row (Database_Auctions/Items::query_for_listing) to the compact
 	 * shape used by the Aucteeno Search modal.
 	 *
@@ -1143,14 +1295,19 @@ class REST_Controller extends WP_REST_Controller {
 			$image = (string) wc_placeholder_img_src( 'thumbnail' );
 		}
 
+		$ends_at = (int) ( $row['bidding_ends_at'] ?? 0 );
+
 		return array(
 			'id'        => $id,
-			'title'     => (string) ( $row['title'] ?? '' ),
+			// Plain text: the modal escapes it itself, so entities would show literally.
+			'title'     => html_entity_decode( (string) ( $row['title'] ?? '' ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
 			'image_url' => $image,
-			'ends_at'   => (int) ( $row['bidding_ends_at'] ?? 0 ),
+			'ends_at'   => $ends_at,
+			// The site's date format, as the listing cards use.
+			'ends_date' => $ends_at > 0 ? aucteeno_format_date( $ends_at, 'default' ) : '',
 			'permalink' => (string) ( $row['permalink'] ?? '' ),
-			'location'  => $this->format_location( $row ),
-		);
+			'location'  => html_entity_decode( $this->format_location( $row ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+		) + $this->search_row_seller( absint( $row['user_id'] ?? 0 ) );
 	}
 
 	/**

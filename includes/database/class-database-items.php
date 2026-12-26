@@ -12,6 +12,9 @@ namespace The_Another\Plugin\Aucteeno\Database;
 
 use The_Another\Plugin\Aucteeno\Database\Eager_Loader;
 
+// aucteeno_lot_price(), for callers that load this class without the plugin bootstrap.
+require_once dirname( __DIR__ ) . '/functions.php';
+
 
 /**
  * Class Database_Items
@@ -191,7 +194,23 @@ class Database_Items {
 		$page     = max( 1, absint( $args['page'] ) );
 		$per_page = min( 50, max( 1, absint( $args['per_page'] ) ) );
 		$offset   = ( $page - 1 ) * $per_page;
-		$sort     = in_array( $args['sort'], array( 'ending_soon', 'status_ending_soon', 'newest', 'lot_number' ), true ) ? $args['sort'] : 'ending_soon';
+
+		if ( empty( $args['product_ids'] ) ) {
+			/**
+			 * Lets another source answer a listing query. Not applied when product_ids is set.
+			 *
+			 * @since 1.14.0
+			 * @param array|null $pre  Null to run the SQL query, or `ids` (in display order) and `total`.
+			 * @param string     $kind 'items' or 'auctions'.
+			 * @param array      $args Listing query arguments.
+			 */
+			$pre = apply_filters( 'aucteeno_pre_listing_query', null, 'items', $args );
+			if ( is_array( $pre ) ) {
+				return $this->hydrate_listing( (array) ( $pre['ids'] ?? array() ), $page, $per_page, (int) ( $pre['total'] ?? 0 ) );
+			}
+		}
+
+		$sort = in_array( $args['sort'], array( 'ending_soon', 'status_ending_soon', 'newest', 'lot_number' ), true ) ? $args['sort'] : 'ending_soon';
 
 		if ( 'newest' === $sort ) {
 			return $this->query_for_listing_newest( $args, $page, $per_page, $offset );
@@ -315,6 +334,83 @@ class Database_Items {
 			);
 		}
 
+		$items = $this->build_cards( $results );
+
+		return array(
+			'items' => $items,
+			'page'  => $page,
+			'pages' => max( 1, (int) ceil( $total / $per_page ) ),
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Build a listing result for known item ids, whatever their bidding status.
+	 *
+	 * @since 1.14.0
+	 * @param array $ids      Item post IDs in display order. Unpublished ones are left out.
+	 * @param int   $page     Current page number.
+	 * @param int   $per_page Items per page.
+	 * @param int   $total    Total matches across all pages.
+	 * @return array Query result: items, page, pages, total.
+	 */
+	public function hydrate_listing( array $ids, int $page, int $per_page, int $total ): array {
+		global $wpdb;
+
+		$ids     = array_values( array_filter( array_map( 'absint', $ids ) ) );
+		$results = array();
+
+		if ( $ids ) {
+			$table_name   = self::get_table_name();
+			$posts_table  = $wpdb->posts;
+			$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+
+			$query_sql = "
+				SELECT
+					i.item_id,
+					i.auction_id,
+					i.user_id,
+					i.bidding_status,
+					i.bidding_starts_at,
+					i.bidding_ends_at,
+					i.lot_no,
+					i.lot_sort_key,
+					i.location_country,
+					i.location_subdivision,
+					i.location_city,
+					p.post_title,
+					p.post_name,
+					ap.post_name AS auction_post_name
+				FROM {$table_name} i
+				INNER JOIN {$posts_table} p ON i.item_id = p.ID AND p.post_status = 'publish'
+				LEFT JOIN {$posts_table} ap ON i.auction_id = ap.ID AND ap.post_status = 'publish' -- auction slug, NULL if trashed/draft
+				WHERE i.item_id IN ({$placeholders})
+			";
+
+			$rows  = $wpdb->get_results( $wpdb->prepare( $query_sql, $ids ), ARRAY_A ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+			$by_id = array_column( (array) $rows, null, 'item_id' );
+			foreach ( $ids as $id ) {
+				if ( isset( $by_id[ $id ] ) ) {
+					$results[] = $by_id[ $id ];
+				}
+			}
+		}
+
+		return array(
+			'items' => $results ? $this->build_cards( $results ) : array(),
+			'page'  => $page,
+			'pages' => max( 1, (int) ceil( $total / max( 1, $per_page ) ) ),
+			'total' => $total,
+		);
+	}
+
+	/**
+	 * Eager load, transform and filter a non-empty set of rows.
+	 *
+	 * @param array $results Raw database results.
+	 * @return array Item data in the order of the rows.
+	 */
+	private function build_cards( array $results ): array {
 		// Batch-prime caches before transform — eliminates N+1 wc_get_product() calls.
 		$ids         = array_column( $results, 'item_id' );
 		$auction_ids = array_unique( array_filter( array_column( $results, 'auction_id' ) ) );
@@ -341,14 +437,7 @@ class Database_Items {
 		 * @param array $items    Array of item data arrays in display order.
 		 * @param int[] $post_ids Ordered item post IDs matching $items.
 		 */
-		$items = (array) apply_filters( 'aucteeno_products_context_data', $items, $ids );
-
-		return array(
-			'items' => $items,
-			'page'  => $page,
-			'pages' => max( 1, (int) ceil( $total / $per_page ) ),
-			'total' => $total,
-		);
+		return (array) apply_filters( 'aucteeno_products_context_data', $items, array_map( 'absint', $ids ) );
 	}
 
 	/**
@@ -1140,36 +1229,10 @@ class Database_Items {
 	}
 
 	/**
-	 * Price shown for a lot: the higher of the current and asking bids while it
-	 * is open. Once expired: the sold price, else what was last bid, else the
-	 * asking price. Matches the rule in Product_Item::get_price().
-	 *
-	 * @param int $item_id        Product ID, with post meta already primed.
-	 * @param int $bidding_status HPS bidding status.
-	 * @return float Price, or 0 when unknown.
-	 */
-	private function lot_price( int $item_id, int $bidding_status ): float {
-		// A lot can sell before its close, while the stored status still says open.
-		$sold = (float) get_post_meta( $item_id, '_aucteeno_sold_price', true );
-		if ( $sold > 0 ) {
-			return $sold;
-		}
-
-		$current = (float) get_post_meta( $item_id, '_aucteeno_current_bid', true );
-		$asking  = (float) get_post_meta( $item_id, '_aucteeno_asking_bid', true );
-
-		if ( 30 !== $bidding_status ) {
-			return max( $current, $asking );
-		}
-
-		return $current > 0 ? $current : $asking;
-	}
-
-	/**
 	 * Transform raw database results to item data arrays.
 	 *
 	 * Reads image and price data from the WP object cache (primed by Eager_Loader).
-	 * Uses bidding_status from the HPS row to pick the price (see lot_price()),
+	 * Uses bidding_status from the HPS row to pick the price (see aucteeno_lot_price()),
 	 * eliminating the hidden wp_get_post_terms() call inside Product_Item::get_price().
 	 *
 	 * @since 2.1.0
@@ -1228,7 +1291,7 @@ class Database_Items {
 					'location_city'                => $row['location_city'],
 					'location_country_term_id'     => $term_map[ $row['location_country'] ] ?? 0,
 					'location_subdivision_term_id' => $term_map[ $row['location_subdivision'] ] ?? 0,
-					'current_bid'                  => $this->lot_price( $item_id, $bidding_status ),
+					'current_bid'                  => aucteeno_lot_price( $item_id, $bidding_status ),
 					// Product_Item has no get_reserve_price() method; field is always 0 until implemented.
 					'reserve_price'                => 0.0,
 				),

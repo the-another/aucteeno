@@ -21,6 +21,7 @@ use The_Another\Plugin\Aucteeno\Container;
 use The_Another\Plugin\Aucteeno\Database\Database_Auctions;
 use The_Another\Plugin\Aucteeno\Database\Database_Items;
 use The_Another\Plugin\Aucteeno\Helpers\Location_Helper;
+use The_Another\Plugin\Aucteeno\REST_API\REST_Controller;
 
 // Parse attributes with defaults.
 $query_type      = $attributes['queryType'] ?? 'auctions';
@@ -258,11 +259,28 @@ if ( $has_product_ids ) {
 	);
 }
 
+// Request parameters that extensions read. A product-IDs query takes none.
+$extra_query = $has_product_ids ? array() : REST_Controller::extra_query(
+	static fn( string $key ) => isset( $_GET[ $key ] ) ? wp_unslash( $_GET[ $key ] ) : null // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized in extra_query().
+);
+
+$listing_kind = 'auctions' === $query_type ? 'auctions' : 'items';
+$listing_args = $query_args + array( 'context' => 'listing' );
+if ( $extra_query ) {
+	$listing_args['extra'] = $extra_query;
+}
+
+/**
+ * Filters the listing query arguments.
+ *
+ * @param array  $listing_args Query arguments.
+ * @param string $listing_kind 'auctions' or 'items'.
+ * @param string $source       'render' or 'rest'.
+ */
+$listing_args = apply_filters( 'aucteeno_listing_query_args', $listing_args, $listing_kind, 'render' );
+
 // Query HPS tables directly.
-$container = Container::get_instance();
-$results   = 'auctions' === $query_type
-	? $container->get( 'database_auctions' )->query_for_listing( $query_args )
-	: $container->get( 'database_items' )->query_for_listing( $query_args );
+$results = Container::get_instance()->get( 'database_' . $listing_kind )->query_for_listing( $listing_args );
 
 $items       = $results['items'] ?? array();
 $total_pages = $results['pages'] ?? 1;
@@ -372,11 +390,16 @@ $interactivity_context = array(
 	'updateUrl'      => $update_url,
 	'includeExpired' => $include_expired,
 	'restUrl'        => rest_url( 'aucteeno/v1/' . ( 'auctions' === $query_type ? 'auctions' : 'items' ) ),
-	'restNonce'      => wp_create_nonce( 'wp_rest' ),
+	// Signed-in visitors only: anonymous pages are cached and the lists are public.
+	'restNonce'      => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 	'blockTemplate'  => $card_template_json,
 	'pageUrl'        => $current_url,
 	'productIds'     => $has_product_ids ? array_map( 'absint', $block->context['productIds'] ) : array(),
 );
+
+if ( $extra_query ) {
+	$interactivity_context['extraQuery'] = $extra_query;
+}
 
 // Get wrapper attributes with Interactivity API directives.
 $data_attrs = array(

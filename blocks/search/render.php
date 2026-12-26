@@ -47,7 +47,88 @@ $auctions_page_id     = (int) ( $attributes['viewAllAuctionsPageId'] ?? 0 );
 // block whose markup predates this option — or a render path that bypasses WordPress's
 // default injection, e.g. REST preview or a WP-CLI cache warmup — still lands on "disabled"
 // instead of silently falling back to live search.
-$disable_live         = (bool) ( $attributes['disableLiveResults'] ?? true );
+$disable_live = (bool) ( $attributes['disableLiveResults'] ?? true );
+
+/**
+ * Filters the fields offered under the search input. Live results are on when there are any.
+ *
+ * Each field has `type` ('select', 'number' or 'daterange'), `label`, `types` ('items', 'auctions')
+ * and `key` (the URL argument); a select also has `options` (`value`, `label`, and `depth` for a
+ * nested one, listed after its parent) and may set `searchable` to true, `empty_label` (the text of
+ * its empty choice) and `ordering` to true (it orders rather than filters, so clearing the filters
+ * keeps it); a daterange has
+ * `from_key` and `to_key` (Unix seconds, start inclusive, end exclusive) instead of `key`.
+ *
+ * @since 1.14.0
+ * @param array $fields Fields.
+ */
+$raw_fields    = (array) apply_filters( 'aucteeno_search_filter_fields', array() );
+$filter_fields = array();
+
+// Arguments the search itself uses.
+$reserved_keys = array( 'keyword', 's', 'search', 'format', 'sort', 'page', 'per_page' );
+$is_key        = static function ( $key ) use ( $reserved_keys ) {
+	return is_string( $key ) && preg_match( '/^[A-Za-z0-9_-]+$/', $key ) && ! in_array( $key, $reserved_keys, true );
+};
+// Term names arrive with HTML entities; the script sets them as plain text.
+$plain_text = static function ( $text ) {
+	return is_scalar( $text ) ? html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) : '';
+};
+
+foreach ( $raw_fields as $field ) {
+	if ( ! is_array( $field ) ) {
+		continue;
+	}
+	$clean = array(
+		'type'  => $field['type'] ?? '',
+		'label' => $plain_text( $field['label'] ?? '' ),
+		'types' => array_values( array_intersect( array( 'items', 'auctions' ), (array) ( $field['types'] ?? array() ) ) ),
+	);
+	if ( ! in_array( $clean['type'], array( 'select', 'number', 'daterange' ), true ) || '' === $clean['label'] || ! $clean['types'] ) {
+		continue;
+	}
+	$key_names = 'daterange' === $clean['type'] ? array( 'from_key', 'to_key' ) : array( 'key' );
+	foreach ( $key_names as $key_name ) {
+		if ( ! $is_key( $field[ $key_name ] ?? null ) ) {
+			continue 2;
+		}
+		$clean[ $key_name ] = $field[ $key_name ];
+	}
+	if ( 'select' === $clean['type'] ) {
+		$clean['options'] = array();
+		foreach ( (array) ( $field['options'] ?? array() ) as $option ) {
+			$value = $plain_text( $option['value'] ?? '' );
+			$label = $plain_text( $option['label'] ?? '' );
+			if ( '' !== $value && '' !== $label ) {
+				$item  = compact( 'value', 'label' );
+				$depth = $option['depth'] ?? 0;
+				if ( is_int( $depth ) && $depth > 0 ) {
+					$item['depth'] = $depth;
+				}
+				$clean['options'][] = $item;
+			}
+		}
+		if ( ! $clean['options'] ) {
+			continue;
+		}
+		if ( true === ( $field['searchable'] ?? false ) ) {
+			$clean['searchable'] = true;
+		}
+		$empty_label = $plain_text( $field['empty_label'] ?? '' );
+		if ( '' !== $empty_label ) {
+			$clean['empty_label'] = $empty_label;
+		}
+		if ( true === ( $field['ordering'] ?? false ) ) {
+			$clean['ordering'] = true;
+		}
+	}
+	$filter_fields[] = $clean;
+}
+
+// Filters only make sense with results under them.
+if ( $filter_fields ) {
+	$disable_live = false;
+}
 
 $debounce_ms_map = array(
 	'instant' => 0,
@@ -57,7 +138,7 @@ $debounce_ms_map = array(
 );
 $debounce_ms     = $debounce_ms_map[ $debounce_preset ] ?? 250;
 
-$count       = $count_provider->get_running_upcoming_items_count( $count_cache_minutes );
+$count = $count_provider->get_running_upcoming_items_count( $count_cache_minutes );
 // Token replacement (not sprintf) so the already-formatted, comma-separated count survives intact;
 // sprintf( '%d', '5,289' ) would parse to 5.
 $placeholder = str_replace( '%d', number_format_i18n( $count ), $placeholder_template );
@@ -84,8 +165,16 @@ if ( $disable_live ) {
 	// therefore safe to serve from a full-page cache.
 	$wrapper_args['data-disable-live-results'] = '1';
 } else {
-	$wrapper_args['data-rest-root']  = esc_url_raw( rest_url( 'aucteeno/v1/' ) );
-	$wrapper_args['data-rest-nonce'] = wp_create_nonce( 'wp_rest' );
+	$wrapper_args['data-rest-root'] = esc_url_raw( rest_url( 'aucteeno/v1/' ) );
+	// The list endpoints are public. A nonce cached into an anonymous page would expire and 403.
+	if ( is_user_logged_in() ) {
+		$wrapper_args['data-rest-nonce'] = wp_create_nonce( 'wp_rest' );
+	}
+}
+
+if ( $filter_fields ) {
+	// get_block_wrapper_attributes() escapes the value.
+	$wrapper_args['data-filter-fields'] = wp_json_encode( $filter_fields );
 }
 
 /** This filter is documented in blocks/product-cta/render.php */
