@@ -573,6 +573,7 @@ class SearchBlock {
 		// An answer to what was typed before must not show up now.
 		this.abortController?.abort();
 		this.lastFetchKey = null;
+		this.expired = false;
 		this.setLoading(
 			value.trim() !== '' ||
 				this.filters.params( this.activeType ).length > 0
@@ -583,7 +584,7 @@ class SearchBlock {
 		);
 	}
 
-	async fetchNow( value, remember = true ) {
+	async fetchNow( value, remember = true, expired = false ) {
 		// Load-bearing, not redundant: the only guard stopping submitSearch()'s
 		// deliberately-ungated fallback from reaching restRoot below, which
 		// render.php omits entirely (undefined) when live results are off.
@@ -595,6 +596,8 @@ class SearchBlock {
 		}
 		const controller = new AbortController();
 		this.abortController = controller;
+		// Live listings only, unless the visitor asked for expired ones.
+		this.expired = expired;
 		// Toggle/refetch must cancel any pending pause-timer (spec: type-toggle clears the timer).
 		if ( this.pendingPauseTimer ) {
 			clearTimeout( this.pendingPauseTimer );
@@ -620,6 +623,9 @@ class SearchBlock {
 		url.searchParams.set( 'sort', this.cfg.orderBy[ type ] );
 		url.searchParams.set( 'per_page', String( this.cfg.perPage[ type ] ) );
 		filters.forEach( ( [ key, arg ] ) => url.searchParams.set( key, arg ) );
+		if ( expired ) {
+			url.searchParams.set( 'include_expired', '1' );
+		}
 
 		let data = [];
 		try {
@@ -749,6 +755,9 @@ class SearchBlock {
 		this.filters
 			.params( type )
 			.forEach( ( [ key, value ] ) => u.searchParams.set( key, value ) );
+		if ( this.expired ) {
+			u.searchParams.set( 'expired', '1' );
+		}
 		return u.toString();
 	}
 
@@ -766,7 +775,17 @@ class SearchBlock {
 		} else if ( ! rows || rows.length === 0 ) {
 			const what = q ? `"${ this.escape( q ) }"` : 'these filters';
 			ul.innerHTML = `<li class="aucteeno-search-modal__no-results">No results for ${ what }</li>`;
+			if ( ! this.expired ) {
+				this.offerExpired( q );
+			}
 		} else {
+			if ( this.expired ) {
+				const note = document.createElement( 'li' );
+				note.className = 'aucteeno-search-modal__expired-note';
+				note.textContent =
+					'Nothing live matches. Including expired listings.';
+				ul.appendChild( note );
+			}
 			rows.forEach( ( row ) => {
 				const li = document.createElement( 'li' );
 				li.className = 'aucteeno-search-modal__result';
@@ -841,6 +860,25 @@ class SearchBlock {
 			clearInterval( this.countdownInterval );
 			this.countdownInterval = null;
 		}
+	}
+
+	// Offered only when nothing live matches.
+	offerExpired( q ) {
+		const li = document.createElement( 'li' );
+		li.className = 'aucteeno-search-modal__expired-offer';
+		const button = document.createElement( 'button' );
+		button.type = 'button';
+		button.textContent = 'Search expired listings';
+		button.addEventListener( 'click', () => {
+			if ( this.busy ) {
+				return;
+			}
+			// The button leaves with the old results; keep focus in the modal.
+			this.modal.input.focus();
+			this.fetchNow( q, false, true );
+		} );
+		li.appendChild( button );
+		this.modal.results.appendChild( li );
 	}
 
 	startCountdownTicker() {

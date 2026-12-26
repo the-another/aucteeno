@@ -1557,3 +1557,73 @@ describe( 'Aucteeno Search term from the page URL', () => {
 		delete global.fetch;
 	} );
 } );
+
+describe( 'Aucteeno Search modal: expired offer', () => {
+	afterEach( () => {
+		document.body.innerHTML = '';
+		SearchBlock.openInstance = null;
+		delete global.fetch;
+	} );
+
+	const answer = ( rows ) =>
+		Promise.resolve( { ok: true, json: async () => rows } );
+	const offer = () =>
+		document.querySelector(
+			'.aucteeno-search-modal__expired-offer button'
+		);
+
+	function open( pageUrl = '' ) {
+		const root = makeRoot();
+		root.dataset.itemsPageUrl = pageUrl;
+		const block = new SearchBlock( root );
+		block.open();
+		return block;
+	}
+
+	it( 'searches live listings first and offers expired when none match', async () => {
+		const block = open();
+		global.fetch = jest.fn( () => answer( [] ) );
+		await block.fetchNow( 'tractor' );
+		expect( global.fetch.mock.calls[ 0 ][ 0 ].toString() ).not.toMatch(
+			'include_expired'
+		);
+		expect( offer() ).not.toBeNull();
+	} );
+
+	it( 'searches expired on request, says so, and keeps it in view-all', async () => {
+		const block = open( '/search-items/' );
+		global.fetch = jest
+			.fn()
+			.mockImplementationOnce( () => answer( [] ) )
+			.mockImplementationOnce( () =>
+				answer( [ { title: 'Old', url: '/old', ends_at: 1 } ] )
+			);
+		await block.fetchNow( 'tractor' );
+		offer().click();
+		await new Promise( ( r ) => setTimeout( r, 0 ) );
+		expect( global.fetch.mock.calls[ 1 ][ 0 ].toString() ).toMatch(
+			'include_expired=1'
+		);
+		expect(
+			document.querySelector( '.aucteeno-search-modal__expired-note' )
+		).not.toBeNull();
+		expect( block.modal.viewAll.href ).toMatch( 'expired=1' );
+	} );
+
+	it( 'makes no second offer when nothing expired matches either', async () => {
+		const block = open();
+		global.fetch = jest.fn( () => answer( [] ) );
+		await block.fetchNow( 'tractor', false, true );
+		expect( offer() ).toBeNull();
+	} );
+
+	it( 'goes back to live listings once the term changes', async () => {
+		const block = open( '/search-items/' );
+		global.fetch = jest.fn( () => answer( [] ) );
+		await block.fetchNow( 'tractor', false, true );
+		block.onInputChange( 'trailer' );
+		expect( block.viewAllUrl( 'trailer', 'items' ) ).not.toMatch(
+			'expired'
+		);
+	} );
+} );

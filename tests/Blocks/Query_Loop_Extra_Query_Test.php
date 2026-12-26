@@ -47,6 +47,9 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 		Functions\when( 'is_singular' )->justReturn( false );
 		Functions\when( 'is_tax' )->justReturn( false );
 		Functions\when( 'remove_query_arg' )->returnArg( 2 );
+		Functions\when( 'add_query_arg' )->justReturn( '/search-items/?keyword=x&expired=1' );
+		Functions\when( 'esc_url' )->returnArg();
+		Functions\when( 'esc_html_e' )->echoArg();
 		Functions\when( 'home_url' )->returnArg();
 		Functions\when( 'rest_url' )->returnArg();
 		Functions\when( 'wp_create_nonce' )->justReturn( 'nonce' );
@@ -96,6 +99,17 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 	 * @return array
 	 */
 	private function render( array $block_context = array() ): array {
+		preg_match( "/data-wp-context='([^']*)'/", $this->render_html( $block_context ), $matches );
+		return json_decode( $matches[1], true );
+	}
+
+	/**
+	 * Render the block and return its markup.
+	 *
+	 * @param array $block_context Block context.
+	 * @return string
+	 */
+	private function render_html( array $block_context = array() ): string {
 		$attributes = array( 'queryType' => 'items' );
 		$block      = (object) array(
 			'context'      => $block_context,
@@ -104,10 +118,43 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 
 		ob_start();
 		include dirname( __DIR__, 2 ) . '/blocks/query-loop/render.php';
-		$html = ob_get_clean();
+		return ob_get_clean();
+	}
 
-		preg_match( "/data-wp-context='([^']*)'/", $html, $matches );
-		return json_decode( $matches[1], true );
+	/**
+	 * A search with nothing live offers the expired listings.
+	 */
+	public function test_empty_search_offers_expired(): void {
+		$_GET = array( 'keyword' => 'x' );
+
+		$html = $this->render_html();
+
+		$this->assertStringContainsString( 'expired=1', $html );
+		$this->assertFalse( $this->args['include_expired'] );
+	}
+
+	/**
+	 * Taking the offer includes expired listings and offers nothing further.
+	 */
+	public function test_expired_request_includes_expired(): void {
+		$_GET = array(
+			'keyword' => 'x',
+			'expired' => '1',
+		);
+
+		$html = $this->render_html();
+
+		$this->assertTrue( $this->args['include_expired'] );
+		$this->assertStringNotContainsString( 'expired-offer', $html );
+	}
+
+	/**
+	 * A listing nobody searched or filtered makes no offer.
+	 */
+	public function test_unsearched_empty_listing_offers_nothing(): void {
+		$_GET = array();
+
+		$this->assertStringNotContainsString( 'expired-offer', $this->render_html() );
 	}
 
 	/**

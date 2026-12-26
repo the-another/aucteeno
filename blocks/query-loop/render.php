@@ -31,7 +31,9 @@ $per_page        = absint( $attributes['perPage'] ?? 12 );
 $order_by        = $attributes['orderBy'] ?? 'ending_soon';
 $infinite_scroll        = $attributes['infiniteScroll'] ?? false;
 $infinite_scroll_offset = absint( $attributes['infiniteScrollOffset'] ?? 400 );
-$include_expired = ! empty( $attributes['includeExpired'] );
+// `expired=1` is the visitor taking the offer made when nothing live matches.
+$include_expired = ! empty( $attributes['includeExpired'] )
+	|| ! empty( $_GET['expired'] ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 $update_url      = $attributes['updateUrl'] ?? true;
 $gap             = $attributes['gap'] ?? '1.5rem';
 
@@ -602,11 +604,24 @@ if ( ! empty( $items ) ) {
 		'auction_title'  => $auction_title,
 	);
 	$empty_message = $empty_message_service->get_message( $query_type, $active_filters );
+
+	// A search or filter that matches nothing live can be widened. Relative, so a brand domain is kept.
+	$expired_url = '';
+	if ( ! $include_expired && ! $has_product_ids && ( '' !== $search_query || $extra_query ) ) {
+		$expired_url = add_query_arg( 'expired', '1', remove_query_arg( 'paged', $request_uri ) );
+	}
 	?>
 	<div <?php echo $wrapper_attributes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 		<p class="aucteeno-query-loop__empty">
 			<?php echo esc_html( $empty_message ); ?>
 		</p>
+		<?php if ( $expired_url ) : ?>
+			<p class="aucteeno-query-loop__expired-offer">
+				<a href="<?php echo esc_url( $expired_url ); ?>" rel="nofollow">
+					<?php esc_html_e( 'Search expired listings', 'aucteeno' ); ?>
+				</a>
+			</p>
+		<?php endif; ?>
 	</div>
 	<?php
 }
