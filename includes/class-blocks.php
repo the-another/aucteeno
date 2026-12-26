@@ -36,6 +36,9 @@ class Blocks {
 		// Register custom block category.
 		add_filter( 'block_categories_all', array( __CLASS__, 'register_block_category' ), 10, 2 );
 
+		// Before registration: WordPress takes the style version from the metadata.
+		add_filter( 'block_type_metadata', array( __CLASS__, 'version_block_assets' ) );
+
 		$base = AUCTEENO_PLUGIN_DIR . 'blocks';
 
 		if ( ! is_dir( $base ) ) {
@@ -58,6 +61,23 @@ class Blocks {
 				register_block_type( $block_dir );
 			}
 		}
+	}
+
+	/**
+	 * Version Aucteeno block stylesheets with the plugin version.
+	 *
+	 * Without a version WordPress uses its own, so a plugin update keeps the
+	 * old stylesheet URL and caches keep serving the old file.
+	 *
+	 * @param array $metadata Block metadata read from block.json.
+	 * @return array Metadata, with the plugin version on Aucteeno blocks.
+	 */
+	public static function version_block_assets( array $metadata ): array {
+		if ( str_starts_with( $metadata['name'] ?? '', 'aucteeno/' ) ) {
+			$metadata['version'] = AUCTEENO_VERSION;
+		}
+
+		return $metadata;
 	}
 
 	/**
