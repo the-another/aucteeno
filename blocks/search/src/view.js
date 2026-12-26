@@ -57,14 +57,19 @@ function readLast() {
 	}
 }
 
-function writeLast( q, type ) {
-	if ( ! q ) {
+function writeLast( q, type, filters = [] ) {
+	if ( ! q && ! filters.length ) {
 		return;
 	}
 	try {
 		localStorage.setItem(
 			STORAGE_KEY_LAST,
-			JSON.stringify( { q, type, ts: Date.now() } )
+			JSON.stringify( {
+				q,
+				type,
+				f: Object.fromEntries( filters ),
+				ts: Date.now(),
+			} )
 		);
 	} catch {
 		/* noop */
@@ -287,7 +292,9 @@ class SearchBlock {
 
 		placeholderEl.innerHTML = `
 			<span class="aucteeno-search-chip">
-				<span class="aucteeno-search-chip__text">${ this.escape( last.q ) }</span>
+				<span class="aucteeno-search-chip__text">${ this.escape(
+					last.q || this.describeFilters( last.f )
+				) }</span>
 				<button type="button" class="aucteeno-search-chip__x" aria-label="Clear">✕</button>
 			</span>
 		`;
@@ -295,6 +302,10 @@ class SearchBlock {
 		xBtn.addEventListener( 'click', ( e ) => {
 			e.stopPropagation();
 			clearLast();
+			// The remembered filters go with their keyword.
+			if ( last.f ) {
+				this.filters = this.filtersFrom();
+			}
 			this.urlLast = null;
 			placeholderEl.textContent =
 				this.trigger.dataset.originalPlaceholder || '';
@@ -305,12 +316,33 @@ class SearchBlock {
 		this.lastChip = last; // consumed by open() to pre-fill input
 	}
 
+	// Filter state holding the given URL arguments.
+	filtersFrom( args = {} ) {
+		return new Filters( this.cfg.fields, new URLSearchParams( args ) );
+	}
+
+	// Chip text of a search made without a keyword.
+	describeFilters( args = {} ) {
+		const labels = Object.entries( args ).map( ( [ key, value ] ) =>
+			this.cfg.fields
+				.find( ( field ) => field.key === key )
+				?.options?.find( ( option ) => option.value === value )
+				?.label.trim()
+		);
+		return labels.filter( Boolean ).join( ', ' ) || 'Filtered search';
+	}
+
 	open() {
 		if ( SearchBlock.openInstance && SearchBlock.openInstance !== this ) {
 			SearchBlock.openInstance.close();
 		}
 		if ( this.modal ) {
 			return;
+		}
+		// Before the modal is built: its controls start from these values.
+		const last = this.currentLast();
+		if ( last?.f ) {
+			this.filters = this.filtersFrom( last.f );
 		}
 		this.modal = this.buildModal();
 		document.body.appendChild( this.modal.root );
@@ -329,7 +361,6 @@ class SearchBlock {
 		this.renderRecent();
 		// Re-read the stored chip on every open so reopening the modal still
 		// pre-fills the term (don't rely on this.lastChip which is consumed once).
-		const last = this.currentLast();
 		if ( last ) {
 			this.showType( last.type );
 			this.modal.input.value = last.q;
@@ -1056,7 +1087,7 @@ class SearchBlock {
 		}
 		if ( url ) {
 			pushRecent( q, type );
-			writeLast( q, type );
+			writeLast( q, type, this.filters.params( type ) );
 			if ( this.cfg.analytics && q ) {
 				trackSearch( q, type );
 			}
@@ -1078,8 +1109,8 @@ class SearchBlock {
 		}
 		if ( q ) {
 			pushRecent( q, type );
-			writeLast( q, type );
 		}
+		writeLast( q, type, this.filters.params( type ) );
 		if ( row && row.permalink ) {
 			this.navigate( row.permalink );
 		}
