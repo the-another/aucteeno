@@ -309,6 +309,37 @@ class REST_Controller extends WP_REST_Controller {
 	}
 
 	/**
+	 * Keep page caches from storing an error response of these routes.
+	 *
+	 * Hooked to rest_post_dispatch, which also sees authentication errors.
+	 *
+	 * @param WP_REST_Response $response Response.
+	 * @param mixed            $server   REST server.
+	 * @param WP_REST_Request  $request  Request object.
+	 * @return WP_REST_Response
+	 */
+	public function prevent_error_caching( $response, $server, $request ) {
+		if ( $response->get_status() < 400 || 0 !== stripos( $request->get_route() . '/', '/' . $this->namespace . '/' ) ) {
+			return $response;
+		}
+
+		do_action( 'litespeed_control_set_nocache', 'aucteeno REST error' );
+
+		// Also sent at once: an enveloped response drops the headers set on this object.
+		nocache_headers();
+		if ( ! headers_sent() ) {
+			header( 'X-LiteSpeed-Cache-Control: no-cache' );
+		}
+
+		foreach ( array_filter( wp_get_nocache_headers() ) as $name => $value ) {
+			$response->header( $name, $value );
+		}
+		$response->header( 'X-LiteSpeed-Cache-Control', 'no-cache' );
+
+		return $response;
+	}
+
+	/**
 	 * Check if user can get items.
 	 *
 	 * Allows public access since auctions/items are public listings.

@@ -390,7 +390,8 @@ $interactivity_context = array(
 	'updateUrl'      => $update_url,
 	'includeExpired' => $include_expired,
 	'restUrl'        => rest_url( 'aucteeno/v1/' . ( 'auctions' === $query_type ? 'auctions' : 'items' ) ),
-	'restNonce'      => wp_create_nonce( 'wp_rest' ),
+	// Signed-in visitors only: anonymous pages are cached and the lists are public.
+	'restNonce'      => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 	'blockTemplate'  => $card_template_json,
 	'pageUrl'        => $current_url,
 	'productIds'     => $has_product_ids ? array_map( 'absint', $block->context['productIds'] ) : array(),

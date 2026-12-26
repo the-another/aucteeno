@@ -50,6 +50,7 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 		Functions\when( 'home_url' )->returnArg();
 		Functions\when( 'rest_url' )->returnArg();
 		Functions\when( 'wp_create_nonce' )->justReturn( 'nonce' );
+		Functions\when( 'is_user_logged_in' )->justReturn( false );
 		Functions\when( 'wp_unique_id' )->justReturn( '1' );
 		Functions\when( 'get_block_wrapper_attributes' )->alias(
 			static fn( $attrs ) => "data-wp-context='" . $attrs['data-wp-context'] . "'"
@@ -107,6 +108,22 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 
 		preg_match( "/data-wp-context='([^']*)'/", $html, $matches );
 		return json_decode( $matches[1], true );
+	}
+
+	/**
+	 * Anonymous pages carry no nonce.
+	 */
+	public function test_context_has_no_nonce_for_anonymous_visitors(): void {
+		$this->assertSame( '', $this->render()['restNonce'] );
+	}
+
+	/**
+	 * Signed-in visitors get a nonce.
+	 */
+	public function test_context_has_a_nonce_for_signed_in_visitors(): void {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+
+		$this->assertSame( 'nonce', $this->render()['restNonce'] );
 	}
 
 	/**

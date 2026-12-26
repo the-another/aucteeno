@@ -73,13 +73,11 @@ export function buildUrl( context, page ) {
  * @param {number} page    Page number to fetch
  * @return {Promise<Object>} API response data
  */
-async function fetchItems( context, page ) {
+export async function fetchItems( context, page ) {
 	const url = buildUrl( context, page );
 
 	const response = await fetch( url.toString(), {
-		headers: {
-			'X-WP-Nonce': context.restNonce,
-		},
+		headers: context.restNonce ? { 'X-WP-Nonce': context.restNonce } : {},
 	} );
 
 	if ( ! response.ok ) {

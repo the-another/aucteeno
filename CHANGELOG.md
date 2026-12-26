@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - While the search modal is open, the page behind it does not scroll.
 - The search block sends a REST nonce only for logged-in users, so cached pages don't fail for visitors.
 
+### Fixed
+- The query loop block sends a REST nonce only for signed-in visitors, and error responses of the REST API are never cached.
+
 ## 1.5.0
 
 ### Changed (⚠ behavior change)

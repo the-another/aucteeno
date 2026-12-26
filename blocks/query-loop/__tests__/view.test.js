@@ -6,7 +6,7 @@ jest.mock( '@wordpress/interactivity', () => ( { store: jest.fn() } ), {
 	virtual: true,
 } );
 
-const { buildUrl, updateURL } = require( '../src/view' );
+const { buildUrl, fetchItems, updateURL } = require( '../src/view' );
 
 const context = {
 	restUrl: 'http://localhost/wp-json/aucteeno/v1/items',
@@ -28,6 +28,29 @@ describe( 'buildUrl', () => {
 		expect( buildUrl( context, 2 ).toString() ).toBe(
 			'http://localhost/wp-json/aucteeno/v1/items?page=2&per_page=12&sort=ending_soon&format=html&include_expired=0'
 		);
+	} );
+} );
+
+describe( 'fetchItems', () => {
+	beforeEach( () => {
+		global.fetch = jest.fn( () =>
+			Promise.resolve( { ok: true, json: () => Promise.resolve( {} ) } )
+		);
+	} );
+	afterEach( () => {
+		delete global.fetch;
+	} );
+
+	const headers = () => global.fetch.mock.calls[ 0 ][ 1 ].headers;
+
+	it( 'sends the nonce header when the page has one', async () => {
+		await fetchItems( { ...context, restNonce: 'n' }, 2 );
+		expect( headers() ).toEqual( { 'X-WP-Nonce': 'n' } );
+	} );
+
+	it( 'sends no nonce header without a nonce', async () => {
+		await fetchItems( { ...context, restNonce: '' }, 2 );
+		expect( headers() ).toEqual( {} );
 	} );
 } );
 
