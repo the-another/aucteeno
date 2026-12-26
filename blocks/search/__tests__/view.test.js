@@ -1729,4 +1729,28 @@ describe( 'Aucteeno Search remembers filters', () => {
 		block.open();
 		expect( block.filters.params( 'items' ) ).toEqual( [] );
 	} );
+
+	it( 'ignores stored filters that are not an object', () => {
+		[ null, [ 1, 2 ], 'x' ].forEach( ( f ) => {
+			localStorage.setItem(
+				STORAGE_KEY_LAST,
+				JSON.stringify( { q: '', type: 'items', f, ts: Date.now() } )
+			);
+			const block = new SearchBlock( filteredRoot() );
+			block.open();
+			expect( block.filters.params( 'items' ) ).toEqual( [] );
+			block.close();
+		} );
+	} );
+
+	it( 'lets the filters in the page address win', () => {
+		submit( 'widget' );
+		window.history.pushState( {}, '', '/?order_by=soonest' );
+		const block = new SearchBlock( filteredRoot() );
+		block.open();
+		expect( block.filters.params( 'items' ) ).toEqual( [
+			[ 'order_by', 'soonest' ],
+		] );
+		window.history.pushState( {}, '', '/' );
+	} );
 } );

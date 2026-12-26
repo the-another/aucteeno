@@ -51,6 +51,10 @@ function readLast() {
 		if ( Date.now() - raw.ts > LAST_TTL_MS ) {
 			return null;
 		}
+		// Storage can be edited by hand: keep only a plain object of filters.
+		if ( typeof raw.f !== 'object' || ! raw.f || Array.isArray( raw.f ) ) {
+			delete raw.f;
+		}
 		return raw;
 	} catch {
 		return null;
