@@ -106,6 +106,7 @@ export function updateURL( page, extraQuery ) {
 	const urlParams = new URLSearchParams( window.location.search );
 	const searchParam = urlParams.get( 's' );
 	const keywordParam = urlParams.get( 'keyword' );
+	const expiredParam = urlParams.get( 'expired' );
 
 	let newUrl;
 	if ( page > 1 ) {
@@ -120,6 +121,7 @@ export function updateURL( page, extraQuery ) {
 	const query = Object.entries( {
 		...( searchParam && { s: searchParam } ),
 		...( keywordParam && { keyword: keywordParam } ),
+		...( expiredParam && { expired: expiredParam } ),
 		...extraQuery,
 	} ).map(
 		( [ key, value ] ) =>

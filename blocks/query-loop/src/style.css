@@ -121,6 +121,10 @@
 	border-radius: 4px;
 }
 
+.aucteeno-query-loop__expired-offer {
+	text-align: center;
+}
+
 /* Loading state */
 .aucteeno-query-loop.is-loading {
 	opacity: 0.6;

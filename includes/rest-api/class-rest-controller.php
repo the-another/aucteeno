@@ -557,7 +557,7 @@ class REST_Controller extends WP_REST_Controller {
 				'per_page'        => $request->get_param( 'per_page' ) ?? 25,
 				'sort'            => $request->get_param( 'sort' ) ?? 'ending_soon',
 				'search'          => $request->get_param( 'search' ) ?? '',
-				'include_expired' => false,
+				'include_expired' => (bool) $request->get_param( 'include_expired' ),
 			);
 			$args   = $this->listing_args( $request, $args, 'auctions', 'suggest' );
 			$result = Container::get_instance()->get( 'database_auctions' )->query_for_listing( $args );
@@ -797,7 +797,7 @@ class REST_Controller extends WP_REST_Controller {
 				'per_page'        => $request->get_param( 'per_page' ) ?? 25,
 				'sort'            => $request->get_param( 'sort' ) ?? 'ending_soon',
 				'search'          => $request->get_param( 'search' ) ?? '',
-				'include_expired' => false,
+				'include_expired' => (bool) $request->get_param( 'include_expired' ),
 			);
 			$args   = $this->listing_args( $request, $args, 'items', 'suggest' );
 			$result = Container::get_instance()->get( 'database_items' )->query_for_listing( $args );

@@ -66,7 +66,7 @@ $raw_fields    = (array) apply_filters( 'aucteeno_search_filter_fields', array()
 $filter_fields = array();
 
 // Arguments the search itself uses.
-$reserved_keys = array( 'keyword', 's', 'search', 'format', 'sort', 'page', 'per_page' );
+$reserved_keys = array( 'keyword', 's', 'search', 'format', 'sort', 'page', 'per_page', 'expired', 'include_expired' );
 $is_key        = static function ( $key ) use ( $reserved_keys ) {
 	return is_string( $key ) && preg_match( '/^[A-Za-z0-9_-]+$/', $key ) && ! in_array( $key, $reserved_keys, true );
 };

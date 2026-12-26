@@ -592,6 +592,31 @@ body.admin-bar .aucteeno-search-modal__panel {
 	white-space: nowrap;
 }
 
+/* Offer and note for expired listings */
+.aucteeno-search-modal__expired-offer,
+.aucteeno-search-modal__expired-note {
+	list-style: none;
+	margin: 0;
+	padding: 0 1rem 1rem;
+	text-align: center;
+}
+
+.aucteeno-search-modal__expired-offer button {
+	background: transparent;
+	border: 1px solid currentColor;
+	border-radius: 4px;
+	color: inherit;
+	cursor: pointer;
+	font: inherit;
+	padding: 0.4rem 1rem;
+}
+
+.aucteeno-search-modal__expired-note {
+	padding-top: 0.75rem;
+	padding-bottom: 0.5rem;
+	font-size: 0.875rem;
+}
+
 /* Empty / no-results state */
 .aucteeno-search-modal__empty,
 .aucteeno-search-modal__no-results {

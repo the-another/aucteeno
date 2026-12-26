@@ -617,4 +617,32 @@ class Database_Items_SQL_Test extends TestCase {
 		$this->assertNotNull( $captured_data_sql );
 		$this->assertStringContainsString( 'i.bidding_status = 30', $captured_data_sql );
 	}
+
+	/**
+	 * A title search counts expired items through the posts table, up to a cap.
+	 *
+	 * @return void
+	 */
+	public function test_expired_search_count_joins_posts_and_is_capped(): void {
+		$wpdb         = Mockery::mock( 'wpdb' );
+		$wpdb->prefix = 'wp_';
+		$wpdb->posts  = 'wp_posts';
+		// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$GLOBALS['wpdb'] = $wpdb;
+
+		Functions\when( 'wp_cache_get' )->justReturn( false );
+		Functions\when( 'wp_cache_set' )->justReturn( true );
+		Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+		$wpdb->shouldReceive( 'prepare' )->andReturnArg( 0 );
+		$wpdb->shouldReceive( 'get_var' )->once()->with(
+			Mockery::on(
+				static fn( $sql ) => str_contains( $sql, 'INNER JOIN wp_posts p' ) && str_contains( $sql, 'LIMIT 1000' )
+			)
+		)->andReturn( '7' );
+
+		$count = new \ReflectionMethod( Database_Items::class, 'get_expired_count' );
+		$count->setAccessible( true );
+
+		$this->assertSame( 7, $count->invoke( $this->db_items, 'wp_aucteeno_items', 'p.post_title LIKE %s', array( '%x%' ) ) );
+	}
 }
