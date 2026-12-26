@@ -1636,3 +1636,121 @@ describe( 'Aucteeno Search modal: expired offer', () => {
 		);
 	} );
 } );
+
+describe( 'Aucteeno Search remembers filters', () => {
+	const fields = [
+		{
+			type: 'select',
+			key: 'category',
+			label: 'Category',
+			types: [ 'items', 'auctions' ],
+			searchable: true,
+			options: [ { value: 'balers', label: 'Balers' } ],
+		},
+		{
+			type: 'select',
+			key: 'order_by',
+			label: 'Order by',
+			types: [ 'items', 'auctions' ],
+			ordering: true,
+			options: [ { value: 'soonest', label: 'Closing: soonest' } ],
+		},
+	];
+	const filteredRoot = () => {
+		const root = makeRoot();
+		root.dataset.filterFields = JSON.stringify( fields );
+		root.dataset.itemsPageUrl = 'https://example.com/search-items/';
+		root.querySelector(
+			'.wp-block-aucteeno-search__trigger'
+		).innerHTML =
+			'<span class="wp-block-aucteeno-search__placeholder">x</span>';
+		return root;
+	};
+	const submit = ( q ) => {
+		const block = new SearchBlock( filteredRoot() );
+		block.filters.values = [ 'balers', 'soonest' ];
+		block.open();
+		block.modal.input.value = q;
+		block.submitSearch();
+		block.close();
+		document.body.innerHTML = '';
+	};
+
+	beforeEach( () => {
+		localStorage.clear();
+		document.body.innerHTML = '';
+		SearchBlock.openInstance = null;
+		jest.spyOn( SearchBlock.prototype, 'navigate' ).mockImplementation(
+			() => {}
+		);
+		global.fetch = jest
+			.fn()
+			.mockResolvedValue( { ok: true, json: async () => [] } );
+	} );
+
+	afterEach( () => {
+		jest.restoreAllMocks();
+		delete global.fetch;
+	} );
+
+	it( 'restores keyword, category and order on the next page', () => {
+		submit( 'widget' );
+		const block = new SearchBlock( filteredRoot() );
+		block.open();
+		expect( block.modal.input.value ).toBe( 'widget' );
+		expect( block.filters.params( 'items' ) ).toEqual( [
+			[ 'category', 'balers' ],
+			[ 'order_by', 'soonest' ],
+		] );
+		expect(
+			block.modal.root.querySelector( '[data-filter="order_by"]' ).value
+		).toBe( 'soonest' );
+	} );
+
+	it( 'remembers a search made with filters only', () => {
+		submit( '' );
+		const root = filteredRoot();
+		const block = new SearchBlock( root );
+		expect(
+			root.querySelector( '.aucteeno-search-chip__text' ).textContent
+		).toBe( 'Balers, Closing: soonest' );
+		block.open();
+		expect( block.modal.input.value ).toBe( '' );
+		expect( block.filters.params( 'items' ) ).toHaveLength( 2 );
+	} );
+
+	it( 'forgets the filters when the chip is cleared', () => {
+		submit( 'widget' );
+		const root = filteredRoot();
+		const block = new SearchBlock( root );
+		block.open();
+		block.close();
+		root.querySelector( '.aucteeno-search-chip__x' ).click();
+		block.open();
+		expect( block.filters.params( 'items' ) ).toEqual( [] );
+	} );
+
+	it( 'ignores stored filters that are not an object', () => {
+		[ null, [ 1, 2 ], 'x' ].forEach( ( f ) => {
+			localStorage.setItem(
+				STORAGE_KEY_LAST,
+				JSON.stringify( { q: '', type: 'items', f, ts: Date.now() } )
+			);
+			const block = new SearchBlock( filteredRoot() );
+			block.open();
+			expect( block.filters.params( 'items' ) ).toEqual( [] );
+			block.close();
+		} );
+	} );
+
+	it( 'lets the filters in the page address win', () => {
+		submit( 'widget' );
+		window.history.pushState( {}, '', '/?order_by=soonest' );
+		const block = new SearchBlock( filteredRoot() );
+		block.open();
+		expect( block.filters.params( 'items' ) ).toEqual( [
+			[ 'order_by', 'soonest' ],
+		] );
+		window.history.pushState( {}, '', '/' );
+	} );
+} );
