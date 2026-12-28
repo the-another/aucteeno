@@ -520,8 +520,17 @@ class Aucteeno {
 			true // Singleton.
 		);
 
+		$this->container->register(
+			'core_search_redirect',
+			function ( Container $c ) {
+				return new Services\Core_Search_Redirect( $c->get_hook_manager() );
+			},
+			true // Singleton.
+		);
+
 		$this->container->get( 'search_count_provider' )->init();
 		$this->container->get( 'search_block_service' )->init();
+		$this->container->get( 'core_search_redirect' )->init();
 		$this->container->get( 'location_count_provider' )->init();
 	}
 
