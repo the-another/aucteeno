@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.15.0
+Stable tag: 1.16.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,10 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.16.0 - 2026-12-28 =
+* WordPress core search (`?s=`, `/search/<term>/` and their feeds) now redirects to the Search Auctions page instead of running its slow query
+* New: RSS feed of matching auctions on the Search Auctions page (`/search-auctions/feed/?keyword=...`)
 
 = 1.15.0 - 2026-12-26 =
 * New: when nothing live matches a search, the search box and results page offer to search expired listings
