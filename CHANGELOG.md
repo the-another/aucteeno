@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+- RSS feed on the Search Auctions page (`/search-auctions/feed/?keyword=...`) listing the matching auctions, advertised in the page head.
+- Filter `aucteeno_search_results_page` names the page (by path) that replaces core search. Default `search-auctions`; an empty value keeps core search.
+
+### Changed
+- WordPress core search (`?s=`, `/search/<term>/` and their feeds) redirects to the Search Auctions page instead of running core's search query over every post.
+
 ## 1.14.1
 
 ### Fixed
