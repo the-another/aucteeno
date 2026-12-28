@@ -46,9 +46,16 @@ if ( ! function_exists( 'aucteeno_product_cta_process_url' ) ) {
 		$base_url = preg_replace( '#([^:])//+#', '$1/', $base_url );
 
 		$utm_params = array(
-			'utm_source' => 'aucteeno',
+			'utm_source' => 'GlobalAuctionGuide',
 			'utm_medium' => 'syndication',
 		);
+
+		// Some auctioneer feeds tag their links with the old name, e.g. `utm_campaign=Aucteeno`.
+		foreach ( $existing_params as $key => $value ) {
+			if ( str_contains( (string) $key, 'utm_' ) && is_string( $value ) && 0 === strcasecmp( $value, 'aucteeno' ) ) {
+				$existing_params[ $key ] = 'GlobalAuctionGuide';
+			}
+		}
 
 		$all_params = array_merge( $existing_params, $utm_params );
 
