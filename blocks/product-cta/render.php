@@ -15,10 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 if ( ! function_exists( 'aucteeno_product_cta_process_url' ) ) {
 	/**
-	 * Process item CTA URL with sanitization and UTM parameters.
+	 * Sanitize the item CTA URL.
 	 *
 	 * @param string $url Raw product URL.
-	 * @return string Processed URL with UTM parameters.
+	 * @return string Sanitized URL.
 	 */
 	function aucteeno_product_cta_process_url( string $url ): string {
 		$parsed_url      = wp_parse_url( $url );
@@ -45,21 +45,7 @@ if ( ! function_exists( 'aucteeno_product_cta_process_url' ) ) {
 		$base_url = esc_url_raw( $base_url );
 		$base_url = preg_replace( '#([^:])//+#', '$1/', $base_url );
 
-		$utm_params = array(
-			'utm_source' => 'GlobalAuctionGuide',
-			'utm_medium' => 'syndication',
-		);
-
-		// Some auctioneer feeds tag their links with the old name, e.g. `utm_campaign=Aucteeno`.
-		foreach ( $existing_params as $key => $value ) {
-			if ( str_contains( (string) $key, 'utm_' ) && is_string( $value ) && 0 === strcasecmp( $value, 'aucteeno' ) ) {
-				$existing_params[ $key ] = 'GlobalAuctionGuide';
-			}
-		}
-
-		$all_params = array_merge( $existing_params, $utm_params );
-
-		return add_query_arg( $all_params, $base_url );
+		return add_query_arg( $existing_params, $base_url );
 	}
 }
 
@@ -122,7 +108,22 @@ if ( empty( $aucteeno_product_url ) && $aucteeno_show_bidding ) {
 $aucteeno_form_action_url   = '';
 $aucteeno_form_query_params = array();
 if ( $aucteeno_show_bidding ) {
-	$aucteeno_processed_url = aucteeno_product_cta_process_url( $aucteeno_product_url );
+	/**
+	 * Filters the external URL the bidding button opens.
+	 *
+	 * The plugin adds no tracking of its own; hook here to tag outbound links.
+	 * Query args on the returned URL become the form's hidden fields.
+	 *
+	 * @since 1.17.0
+	 *
+	 * @param string     $url     Sanitized product URL.
+	 * @param WC_Product $product The product being rendered.
+	 */
+	$aucteeno_processed_url = (string) apply_filters(
+		'aucteeno_product_cta_url',
+		aucteeno_product_cta_process_url( $aucteeno_product_url ),
+		$aucteeno_product
+	);
 	$aucteeno_parsed_url    = wp_parse_url( $aucteeno_processed_url );
 
 	if ( isset( $aucteeno_parsed_url['scheme'] ) ) {

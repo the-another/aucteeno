@@ -41,12 +41,12 @@ describe( 'product-cta outbound tracking', () => {
 				auctionTitle: 'Spring sale',
 				itemId: 'I1',
 			},
-			{ utm_source: 'GlobalAuctionGuide', utm_medium: 'syndication' }
+			{ ref: 'partner', channel: 'syndication' }
 		);
 
 		expect( buildOutboundParams( form ) ).toEqual( {
 			link_url:
-				'https://auctioneer.example.com/auction/270127?utm_source=GlobalAuctionGuide&utm_medium=syndication',
+				'https://auctioneer.example.com/auction/270127?ref=partner&channel=syndication',
 			link_domain: 'auctioneer.example.com',
 			link_kind: 'lot',
 			seller_id: 'S1',
