@@ -39,6 +39,14 @@ class Core_Search_Redirect {
 	private const MAX_KEYWORD_LENGTH = 200;
 
 	/**
+	 * Query vars a plain search may carry. The last five only order or shape the
+	 * results, so they do not make core's query any cheaper.
+	 *
+	 * @var string[]
+	 */
+	private const SEARCH_VARS = array( 's', 'feed', 'paged', 'post_type', 'withcomments', 'withoutcomments', 'orderby', 'order', 'sentence', 'exact' );
+
+	/**
 	 * Hook manager instance.
 	 *
 	 * @var Hook_Manager
@@ -73,7 +81,15 @@ class Core_Search_Redirect {
 	 * @return void
 	 */
 	public function redirect_core_search( $wp ): void {
-		if ( is_admin() ) {
+		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : 'GET';
+		// A redirect would drop a POST body, and `wc-ajax` is an endpoint of its own.
+		if ( is_admin() || ! in_array( $method, array( 'GET', 'HEAD' ), true ) || isset( $_GET['wc-ajax'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			return;
+		}
+
+		if ( $this->is_search_page_feed( (array) $wp->query_vars ) ) {
+			// Core dates a page feed by scanning every post for the last change.
+			add_filter( 'pre_get_lastpostmodified', array( $this, 'now' ) );
 			return;
 		}
 
@@ -84,6 +100,25 @@ class Core_Search_Redirect {
 
 		wp_safe_redirect( $url, 301 );
 		exit;
+	}
+
+	/**
+	 * The current time, as the date of the last change.
+	 *
+	 * @return string
+	 */
+	public function now(): string {
+		return gmdate( 'Y-m-d H:i:s' );
+	}
+
+	/**
+	 * Whether the request is for the search page's feed.
+	 *
+	 * @param array $query_vars Parsed query vars.
+	 * @return bool
+	 */
+	public function is_search_page_feed( array $query_vars ): bool {
+		return ! empty( $query_vars['feed'] ) && ( $query_vars['pagename'] ?? '' ) === $this->page_path();
 	}
 
 	/**
@@ -101,10 +136,7 @@ class Core_Search_Redirect {
 			return null;
 		}
 
-		$others = array_diff_key(
-			array_filter( $query_vars ),
-			array_flip( array( 's', 'feed', 'paged', 'post_type', 'withcomments' ) )
-		);
+		$others = array_diff_key( array_filter( $query_vars ), array_flip( self::SEARCH_VARS ) );
 		if ( $others || ! in_array( $query_vars['post_type'] ?? '', array( '', 'any', 'product' ), true ) ) {
 			return null;
 		}
@@ -114,11 +146,8 @@ class Core_Search_Redirect {
 		if ( empty( $_GET['s'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			$term = urldecode( $term );
 		}
+		// A blank term still runs core's query, so it moves too.
 		$keyword = $this->clean_keyword( $term );
-		if ( '' === $keyword ) {
-			return null;
-		}
-
 		$page_id = $this->page_id();
 		if ( ! $page_id ) {
 			return null;
@@ -128,12 +157,14 @@ class Core_Search_Redirect {
 			return $this->feed_url( $page_id, $keyword );
 		}
 
-		$args = array( 'keyword' => rawurlencode( $keyword ) );
+		$args = '' === $keyword ? array() : array( 'keyword' => rawurlencode( $keyword ) );
 		if ( (int) ( $query_vars['paged'] ?? 0 ) > 1 ) {
 			$args['paged'] = (int) $query_vars['paged'];
 		}
 
-		return add_query_arg( $args, (string) get_permalink( $page_id ) );
+		$permalink = (string) get_permalink( $page_id );
+
+		return $args ? add_query_arg( $args, $permalink ) : $permalink;
 	}
 
 	/**
@@ -261,18 +292,27 @@ class Core_Search_Redirect {
 	}
 
 	/**
-	 * The published page that replaces core search.
+	 * Path of the page that replaces core search.
 	 *
-	 * @return int 0 when the site has none.
+	 * @return string
 	 */
-	private function page_id(): int {
+	private function page_path(): string {
 		/**
 		 * Filters the path of the page that replaces core search. Empty keeps core search.
 		 *
 		 * @since TBD
 		 * @param string $path Page path.
 		 */
-		$path = (string) apply_filters( 'aucteeno_search_results_page', 'search-auctions' );
+		return (string) apply_filters( 'aucteeno_search_results_page', 'search-auctions' );
+	}
+
+	/**
+	 * The published page that replaces core search.
+	 *
+	 * @return int 0 when the site has none.
+	 */
+	private function page_id(): int {
+		$path = $this->page_path();
 		$page = '' !== $path ? get_page_by_path( $path ) : null;
 
 		return $page && 'publish' === $page->post_status ? (int) $page->ID : 0;
@@ -291,7 +331,7 @@ class Core_Search_Redirect {
 			? trailingslashit( $permalink ) . 'feed/'
 			: add_query_arg( 'feed', 'rss2', $permalink );
 
-		return add_query_arg( 'keyword', rawurlencode( $keyword ), $feed );
+		return '' === $keyword ? $feed : add_query_arg( 'keyword', rawurlencode( $keyword ), $feed );
 	}
 
 	/**

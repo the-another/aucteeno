@@ -67,6 +67,28 @@ class Core_Search_Redirect_Test extends TestCase {
 		$this->assertSame( 'https://example.com/search-auctions/?keyword=drill', $url );
 	}
 
+	public function test_ordering_arguments_do_not_keep_core_search(): void {
+		$url = $this->service()->redirect_url( array( 's' => 'drill', 'orderby' => 'date', 'order' => 'asc', 'sentence' => '1' ) );
+
+		$this->assertSame( 'https://example.com/search-auctions/?keyword=drill', $url );
+	}
+
+	public function test_a_blank_term_moves_without_a_keyword(): void {
+		$_GET['s'] = '<b></b>';
+		Functions\when( 'wp_unslash' )->justReturn( '' );
+
+		$this->assertSame( 'https://example.com/search-auctions/', $this->service()->redirect_url( array( 's' => ' ' ) ) );
+		$this->assertSame( 'https://example.com/search-auctions/feed/', $this->service()->redirect_url( array( 's' => ' ', 'feed' => 'rss2' ) ) );
+	}
+
+	public function test_only_the_search_page_feed_is_recognised(): void {
+		$service = $this->service();
+
+		$this->assertTrue( $service->is_search_page_feed( array( 'pagename' => 'search-auctions', 'feed' => 'feed' ) ) );
+		$this->assertFalse( $service->is_search_page_feed( array( 'pagename' => 'search-auctions' ) ) );
+		$this->assertFalse( $service->is_search_page_feed( array( 'pagename' => 'about-us', 'feed' => 'feed' ) ) );
+	}
+
 	/**
 	 * @dataProvider kept_requests
 	 */
