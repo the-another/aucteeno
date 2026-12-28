@@ -98,8 +98,8 @@ class Product_Cta_Renderer_Test extends TestCase {
                 'rel'           => 'noopener noreferrer',
                 'classes'       => array( 'is-bidding' ),
                 'hidden_fields' => array(
-                    'utm_source' => 'aucteeno',
-                    'utm_medium' => 'syndication',
+                    'ref' => 'partner',
+                    'channel' => 'syndication',
                 ),
             ),
         ) );
@@ -109,8 +109,8 @@ class Product_Cta_Renderer_Test extends TestCase {
         $this->assertStringContainsString( 'method="get"', $html );
         $this->assertStringContainsString( 'target="_blank"', $html );
         $this->assertStringContainsString( 'class="wp-block-aucteeno-product-cta__form is-bidding"', $html );
-        $this->assertStringContainsString( '<input type="hidden" name="utm_source" value="aucteeno">', $html );
-        $this->assertStringContainsString( '<input type="hidden" name="utm_medium" value="syndication">', $html );
+        $this->assertStringContainsString( '<input type="hidden" name="ref" value="partner">', $html );
+        $this->assertStringContainsString( '<input type="hidden" name="channel" value="syndication">', $html );
         $this->assertStringContainsString( 'wp-block-aucteeno-product-cta__button is-bidding', $html );
         $this->assertStringContainsString( '</form>', $html );
     }
