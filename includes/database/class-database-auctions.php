@@ -11,6 +11,7 @@
 namespace The_Another\Plugin\Aucteeno\Database;
 
 use The_Another\Plugin\Aucteeno\Database\Eager_Loader;
+use The_Another\Plugin\Aucteeno\Permalinks\Auction_Item_Permalinks;
 
 /**
  * Class Database_Auctions
@@ -311,12 +312,17 @@ class Database_Auctions {
 
 		$items = $this->build_cards( $results );
 
-		return array(
+		$result = array(
 			'items' => $items,
 			'page'  => $page,
 			'pages' => max( 1, (int) ceil( $total / $per_page ) ),
 			'total' => $total,
 		);
+
+		/** This action is documented in includes/database/class-database-items.php */
+		do_action( 'aucteeno_listing_queried', 'auctions', $args, $result );
+
+		return $result;
 	}
 
 	/**
@@ -417,7 +423,7 @@ class Database_Auctions {
 				array(
 					'id'                           => $auction_id,
 					'title'                        => $row['post_title'],
-					'permalink'                    => get_permalink( $auction_id ),
+					'permalink'                    => Auction_Item_Permalinks::listed_permalink( $auction_id, (string) ( $row['post_name'] ?? '' ) ),
 					'image_url'                    => $image_url,
 					'image_id'                     => $image_id,
 					'user_id'                      => absint( $row['user_id'] ),

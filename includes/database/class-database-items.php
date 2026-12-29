@@ -11,6 +11,7 @@
 namespace The_Another\Plugin\Aucteeno\Database;
 
 use The_Another\Plugin\Aucteeno\Database\Eager_Loader;
+use The_Another\Plugin\Aucteeno\Permalinks\Auction_Item_Permalinks;
 
 // aucteeno_lot_price(), for callers that load this class without the plugin bootstrap.
 require_once dirname( __DIR__ ) . '/functions.php';
@@ -220,20 +221,28 @@ class Database_Items {
 		$sort = in_array( $args['sort'], array( 'ending_soon', 'status_ending_soon', 'newest', 'lot_number' ), true ) ? $args['sort'] : 'ending_soon';
 
 		if ( 'newest' === $sort ) {
-			return $this->query_for_listing_newest( $args, $page, $per_page, $offset );
-		}
-
-		if ( 'lot_number' === $sort ) {
-			return $this->query_for_listing_by_lot( $args, $page, $per_page, $offset );
-		}
-
-		if ( 'status_ending_soon' === $sort ) {
+			$result = $this->query_for_listing_newest( $args, $page, $per_page, $offset );
+		} elseif ( 'lot_number' === $sort ) {
+			$result = $this->query_for_listing_by_lot( $args, $page, $per_page, $offset );
+		} elseif ( 'status_ending_soon' === $sort ) {
 			// 3-group sort: running by ends_at, upcoming by starts_at, expired by ends_at DESC.
-			return $this->query_for_listing_by_status( $args, $page, $per_page, $offset );
+			$result = $this->query_for_listing_by_status( $args, $page, $per_page, $offset );
+		} else {
+			// Default ending_soon: 2-group sort (running+upcoming by ends_at, then expired).
+			$result = $this->query_for_listing_ending_soon( $args, $page, $per_page, $offset );
 		}
 
-		// Default ending_soon: 2-group sort (running+upcoming by ends_at, then expired).
-		return $this->query_for_listing_ending_soon( $args, $page, $per_page, $offset );
+		/**
+		 * Fires after a listing was answered by its own query.
+		 *
+		 * @since 1.19.0
+		 * @param string $kind   'items' or 'auctions'.
+		 * @param array  $args   Listing query arguments, as given to aucteeno_pre_listing_query.
+		 * @param array  $result Query result: items, page, pages, total.
+		 */
+		do_action( 'aucteeno_listing_queried', 'items', $args, $result );
+
+		return $result;
 	}
 
 	/**
@@ -1280,7 +1289,12 @@ class Database_Items {
 			$image_url = is_array( $image_src ) ? $image_src[0] : '';
 
 
-			$permalink = get_permalink( $item_id );
+			$permalink = Auction_Item_Permalinks::listed_permalink(
+				$item_id,
+				(string) ( $row['post_name'] ?? '' ),
+				absint( $row['auction_id'] ),
+				(string) ( $row['auction_post_name'] ?? '' )
+			);
 
 			/**
 			 * Filters the item data array placed into block context for an item/lot.
