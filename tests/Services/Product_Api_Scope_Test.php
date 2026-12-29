@@ -55,9 +55,15 @@ class Product_Api_Scope_Test extends TestCase {
 		return new Product_Api_Scope( \Mockery::mock( Hook_Manager::class ) );
 	}
 
-	private function request( string $route ): object {
-		return new class( $route ) {
-			public function __construct( private string $route ) {}
+	private function request( string $route, array $params = array() ): object {
+		return new class( $route, $params ) {
+			public function __construct( private string $route, public array $params ) {}
+			public function get_param( string $key ) {
+				return $this->params[ $key ] ?? null;
+			}
+			public function set_param( string $key, $value ): void {
+				$this->params[ $key ] = $value;
+			}
 			public function get_route(): string {
 				return $this->route;
 			}
@@ -161,8 +167,8 @@ class Product_Api_Scope_Test extends TestCase {
 	public function test_the_query_hook_lives_only_as_long_as_the_request(): void {
 		$service = $this->service();
 		$request = $this->request( '/wc/store/v1/products' );
-		Actions\expectAdded( 'pre_get_posts' )->once();
-		Actions\expectRemoved( 'pre_get_posts' )->once();
+		Actions\expectAdded( 'pre_get_posts' )->twice();
+		Actions\expectRemoved( 'pre_get_posts' )->twice();
 
 		$service->enter( null, array(), $request );
 		$this->assertSame( 'response', $service->leave( 'response', array(), $request ) );
@@ -198,4 +204,51 @@ class Product_Api_Scope_Test extends TestCase {
 
 		$this->assertSame( $args, $this->service()->restrict_search( $args ) );
 	}
+
+	/** WooCommerce caches filter counts under the query vars it builds from the request. */
+	public function test_filter_counts_carry_the_restriction_in_the_request(): void {
+		$this->regular = array( 7, 9, 11 );
+		$request       = $this->request( '/wc/store/v1/products/collection-data', array( 'include' => array( 9, 500 ), 'exclude' => array() ) );
+
+		$this->service()->enter( null, array(), $request );
+
+		$this->assertSame( array( 9 ), $request->params['include'] );
+	}
+
+	public function test_the_list_leaves_the_request_as_it_is(): void {
+		$request = $this->request( '/wc/store/v1/products' );
+
+		$this->service()->enter( null, array(), $request );
+
+		$this->assertSame( array(), $request->params );
+	}
+
+	public function test_products_related_to_an_item_are_not_looked_up(): void {
+		Functions\when( 'get_the_terms' )->justReturn( array( (object) array( 'slug' => 'aucteeno-ext-item' ) ) );
+		$request = $this->request( '/wc/store/v1/products', array( 'related' => 55 ) );
+
+		$this->service()->enter( null, array(), $request );
+
+		$this->assertNull( $request->params['related'] );
+		$this->assertSame( array( 0 ), $request->params['include'] );
+	}
+
+	public function test_products_related_to_a_regular_product_are_still_looked_up(): void {
+		Functions\when( 'get_the_terms' )->justReturn( array( (object) array( 'slug' => 'simple' ) ) );
+		$request = $this->request( '/wc/store/v1/products', array( 'related' => 7 ) );
+
+		$this->service()->enter( null, array(), $request );
+
+		$this->assertSame( 7, $request->params['related'] );
+	}
+
+	public function test_a_product_query_is_told_which_types_are_left_out(): void {
+		$service = $this->service();
+		$query   = $this->query( array( 'post_type' => 'product' ) );
+
+		$service->mark_query( $query );
+
+		$this->assertSame( array( 'aucteeno-ext-auction', 'aucteeno-ext-item' ), $query->vars['aucteeno_excluded_types'] );
+	}
+
 }

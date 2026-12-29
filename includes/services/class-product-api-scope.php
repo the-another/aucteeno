@@ -41,6 +41,20 @@ class Product_Api_Scope {
 	private const STORE_LISTING = '#^/wc/store(/v1)?/products/?$#i';
 
 	/**
+	 * Store API routes, which take `include` and `related`.
+	 *
+	 * @var string
+	 */
+	private const STORE_ROUTES = '#^/wc/store(/v1)?/products(/collection-data)?/?$#i';
+
+	/**
+	 * The route that counts products for the filters.
+	 *
+	 * @var string
+	 */
+	private const COLLECTION_DATA = '#/collection-data/?$#i';
+
+	/**
 	 * Hook manager instance.
 	 *
 	 * @var Hook_Manager
@@ -96,9 +110,15 @@ class Product_Api_Scope {
 		}
 
 		if ( ! $this->active ) {
+			// Marked before the query orderer (20) runs, restricted after it.
+			add_action( 'pre_get_posts', array( $this, 'mark_query' ), 10 );
 			add_action( 'pre_get_posts', array( $this, 'restrict_query' ), 999 );
 		}
 		$this->active[ spl_object_id( $request ) ] = true;
+
+		if ( preg_match( self::STORE_ROUTES, $route ) ) {
+			$this->prepare_store_request( $route, $request );
+		}
 
 		if ( preg_match( self::STORE_LISTING, $route ) ) {
 			// WooCommerce dates the list with `MAX(post_modified_gmt)` over every
@@ -122,12 +142,26 @@ class Product_Api_Scope {
 		if ( isset( $this->active[ $key ] ) ) {
 			unset( $this->active[ $key ] );
 			if ( ! $this->active ) {
+				remove_action( 'pre_get_posts', array( $this, 'mark_query' ), 10 );
 				remove_action( 'pre_get_posts', array( $this, 'restrict_query' ), 999 );
 				$this->ids = null;
 			}
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Tell a product query which types are left out.
+	 *
+	 * @param \WP_Query $query Query about to run.
+	 * @return void
+	 */
+	public function mark_query( $query ): void {
+		if ( in_array( 'product', (array) $query->get( 'post_type' ), true ) ) {
+			// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- Only while a product API request is answered.
+			$query->set( 'aucteeno_excluded_types', $this->excluded_types() );
+		}
 	}
 
 	/**
@@ -148,6 +182,7 @@ class Product_Api_Scope {
 			$ids = array_merge( $ids, $this->variation_ids( $ids ) );
 		}
 
+		// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- Only while a product API request is answered.
 		$query->set( 'post__in', $this->narrow( $ids, $query->get( 'post__in' ), $query->get( 'post__not_in' ) ) );
 	}
 
@@ -176,6 +211,43 @@ class Product_Api_Scope {
 		$this->ids        = null;
 
 		return $args;
+	}
+
+	/**
+	 * Put into a Store API request what `WP_Query` is too late for.
+	 *
+	 * WooCommerce caches filter counts under the query vars it builds from the
+	 * request, before the query runs, and looks related products up itself.
+	 *
+	 * @param string $route   Request route.
+	 * @param object $request REST request.
+	 * @return void
+	 */
+	private function prepare_store_request( string $route, $request ): void {
+		$related = (int) $request->get_param( 'related' );
+		if ( $related && $this->is_excluded( $related ) ) {
+			$request->set_param( 'related', null );
+			$request->set_param( 'include', array( 0 ) );
+
+			return;
+		}
+
+		if ( preg_match( self::COLLECTION_DATA, $route ) ) {
+			$request->set_param( 'include', $this->narrow( $this->allowed_ids(), $request->get_param( 'include' ), $request->get_param( 'exclude' ) ) );
+		}
+	}
+
+	/**
+	 * Whether a product is of a type that is left out.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return bool
+	 */
+	private function is_excluded( int $product_id ): bool {
+		$terms = get_the_terms( $product_id, 'product_type' );
+		$slugs = is_array( $terms ) ? array_column( array_map( 'get_object_vars', $terms ), 'slug' ) : array();
+
+		return (bool) array_intersect( $slugs, $this->excluded_types() );
 	}
 
 	/**

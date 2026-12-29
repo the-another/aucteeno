@@ -75,6 +75,25 @@ class Query_Orderer_Test extends TestCase {
 	}
 
 	/**
+	 * A type the product APIs leave out is not ordered or counted.
+	 *
+	 * @return void
+	 */
+	public function test_ignores_a_type_left_out_of_the_query(): void {
+		Functions\expect( 'is_admin' )->andReturn( false );
+		Functions\expect( 'wp_cache_get' )->never();
+
+		$query = new WP_Query();
+		$query->set( 'post_type', 'product' );
+		$query->set( 'tax_query', array( array( 'taxonomy' => 'product_type', 'field' => 'slug', 'terms' => 'aucteeno-ext-item' ) ) );
+		$query->set( 'aucteeno_excluded_types', array( 'aucteeno-ext-item' ) );
+
+		( new Query_Orderer() )->maybe_apply_custom_ordering( $query );
+
+		$this->assertEmpty( $query->get( 'aucteeno_custom_order' ) );
+	}
+
+	/**
 	 * Test that Query_Orderer ignores non-product queries.
 	 *
 	 * @return void
