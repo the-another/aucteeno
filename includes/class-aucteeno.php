@@ -528,9 +528,18 @@ class Aucteeno {
 			true // Singleton.
 		);
 
+		$this->container->register(
+			'product_api_scope',
+			function ( Container $c ) {
+				return new Services\Product_Api_Scope( $c->get_hook_manager() );
+			},
+			true // Singleton.
+		);
+
 		$this->container->get( 'search_count_provider' )->init();
 		$this->container->get( 'search_block_service' )->init();
 		$this->container->get( 'core_search_redirect' )->init();
+		$this->container->get( 'product_api_scope' )->init();
 		$this->container->get( 'location_count_provider' )->init();
 	}
 
