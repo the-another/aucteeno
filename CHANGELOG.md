@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Action `aucteeno_listing_queried` ($kind, $args, $result) after a listing is answered by its own query.
+- Action `aucteeno_hps_row_deleting` ($kind, $id) while the row still exists.
 
 ### Changed
 - Listing cards build auction and item links from the slugs the listing query already read, so a card no longer builds the WooCommerce product (and for a lot, its auction) to find its link.

@@ -236,7 +236,7 @@ class Auction_Item_Permalinks {
 	/**
 	 * Slugs a listing already read, by post ID, while it asks for their links.
 	 *
-	 * @var array<int, array{slug:string, auction_id:int, auction_slug:string}>
+	 * @var array<int, array{slug:string, auction_id:int|null, auction_slug:string}>
 	 */
 	private static $listed = array();
 
@@ -247,13 +247,13 @@ class Auction_Item_Permalinks {
 	 * permalink filter need not build the product, and for a lot its auction,
 	 * to find them.
 	 *
-	 * @param int    $id           Post ID.
-	 * @param string $slug         Its slug.
-	 * @param int    $auction_id   Auction of a lot, 0 when the post is an auction.
-	 * @param string $auction_slug Slug of that auction, if it is published.
+	 * @param int      $id           Post ID.
+	 * @param string   $slug         Its slug.
+	 * @param int|null $auction_id   Auction of a lot (0 if it has none), null when the post is an auction.
+	 * @param string   $auction_slug Slug of that auction, if it is published.
 	 * @return string
 	 */
-	public static function listed_permalink( int $id, string $slug, int $auction_id = 0, string $auction_slug = '' ): string {
+	public static function listed_permalink( int $id, string $slug, ?int $auction_id = null, string $auction_slug = '' ): string {
 		if ( '' !== $slug ) {
 			self::$listed[ $id ] = array(
 				'slug'         => $slug,
@@ -280,7 +280,7 @@ class Auction_Item_Permalinks {
 			return null;
 		}
 
-		if ( 0 === $listed['auction_id'] ) {
+		if ( null === $listed['auction_id'] ) {
 			return $this->get_auction_permalink( $post );
 		}
 

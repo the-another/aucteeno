@@ -94,6 +94,14 @@ class Listed_Permalink_Test extends TestCase {
 	}
 
 	/**
+	 * A lot with no auction is not mistaken for an auction.
+	 */
+	public function test_an_orphan_lot_takes_the_usual_path(): void {
+		$this->assertSame( 'https://example.test/product/lot-slug/', Auction_Item_Permalinks::listed_permalink( 5, 'lot-slug', 0, '' ) );
+		$this->assertSame( 1, $this->built );
+	}
+
+	/**
 	 * The slugs are forgotten once the link is built.
 	 */
 	public function test_later_links_are_worked_out_as_usual(): void {
