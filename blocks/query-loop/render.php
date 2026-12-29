@@ -41,6 +41,16 @@ $gap             = $attributes['gap'] ?? '1.5rem';
 // Do not inherit page, location, user, auction, or search from the main query context.
 $has_product_ids = ! empty( $block->context['productIds'] ) && is_array( $block->context['productIds'] );
 
+// A WordPress search leaves auctions and items out, they have a search of their
+// own: where a template puts a listing of them, show what the search found.
+if ( ! $has_product_ids && is_search() && ! is_singular() ) {
+	$search_scope = Container::get_instance()->get( 'product_search_scope' );
+	if ( $search_scope->replaces_listing( $query_type ) ) {
+		echo $search_scope->search_results_html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in search_results_html().
+		return;
+	}
+}
+
 // Determine user ID from attribute or context (attribute takes priority).
 $user_id = 0;
 if ( ! empty( $attributes['userId'] ) ) {

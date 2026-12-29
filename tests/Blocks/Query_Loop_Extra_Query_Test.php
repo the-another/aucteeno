@@ -45,6 +45,7 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 		);
 		Functions\when( 'get_query_var' )->justReturn( '' );
 		Functions\when( 'is_singular' )->justReturn( false );
+		Functions\when( 'is_search' )->justReturn( false );
 		Functions\when( 'is_tax' )->justReturn( false );
 		Functions\when( 'remove_query_arg' )->returnArg( 2 );
 		Functions\when( 'add_query_arg' )->justReturn( '/search-items/?keyword=x&expired=1' );

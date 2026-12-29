@@ -366,4 +366,45 @@ class Product_Search_Scope_Test extends TestCase {
 		$this->assertSame( array( 7 ), $query->vars['post__in'] );
 	}
 
+
+	public function test_listings_of_left_out_types_are_replaced_on_a_search_page(): void {
+		$this->assertTrue( $this->service()->replaces_listing( 'items' ) );
+		$this->assertTrue( $this->service()->replaces_listing( 'auctions' ) );
+
+		Filters\expectApplied( 'aucteeno_search_excluded_product_types' )->andReturn( array() );
+
+		$this->assertFalse( $this->service()->replaces_listing( 'items' ) );
+	}
+
+	private function results_of( array $posts, int $pages = 1 ): string {
+		$GLOBALS['wp_query'] = (object) array(
+			'posts'         => $posts,
+			'max_num_pages' => $pages,
+		);
+		Functions\when( '__' )->returnArg();
+		Functions\when( 'esc_html' )->returnArg();
+		Functions\when( 'esc_url' )->returnArg();
+		Functions\when( 'wp_kses_post' )->returnArg();
+		Functions\when( 'get_permalink' )->alias( fn( $post ) => 'https://example.com/' . $post->ID );
+		Functions\when( 'get_the_title' )->alias( fn( $post ) => $post->post_title );
+		Functions\when( 'get_query_var' )->justReturn( 0 );
+		Functions\when( 'paginate_links' )->alias( fn( $args ) => '<a>page ' . $args['total'] . '</a>' );
+
+		$html = $this->service()->search_results_html();
+		unset( $GLOBALS['wp_query'] );
+
+		return $html;
+	}
+
+	public function test_search_results_are_linked_and_paged(): void {
+		$html = $this->results_of( array( (object) array( 'ID' => 3, 'post_title' => 'About us' ) ), 2 );
+
+		$this->assertStringContainsString( '<a href="https://example.com/3">About us</a>', $html );
+		$this->assertStringContainsString( 'page 2', $html );
+	}
+
+	public function test_an_empty_search_says_so(): void {
+		$this->assertStringContainsString( 'No results found.', $this->results_of( array() ) );
+	}
+
 }

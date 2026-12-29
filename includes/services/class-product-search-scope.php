@@ -252,6 +252,45 @@ class Product_Search_Scope {
 	}
 
 	/**
+	 * Whether a listing block of this kind gives way to the search results.
+	 *
+	 * @param string $query_type 'auctions' or 'items'.
+	 * @return bool
+	 */
+	public function replaces_listing( string $query_type ): bool {
+		$product_type = 'auctions' === $query_type ? Product_Auction::PRODUCT_TYPE : Product_Item::PRODUCT_TYPE;
+
+		return in_array( $product_type, $this->excluded_types(), true );
+	}
+
+	/**
+	 * What the current search found, as links.
+	 *
+	 * @return string
+	 */
+	public function search_results_html(): string {
+		global $wp_query;
+
+		if ( empty( $wp_query->posts ) ) {
+			return '<p class="aucteeno-search-results">' . esc_html( __( 'No results found.', 'aucteeno' ) ) . '</p>';
+		}
+
+		$html = '<div class="aucteeno-search-results"><ul>';
+		foreach ( $wp_query->posts as $post ) {
+			$html .= '<li><a href="' . esc_url( (string) get_permalink( $post ) ) . '">' . wp_kses_post( get_the_title( $post ) ) . '</a></li>';
+		}
+		$html .= '</ul>';
+		$html .= (string) paginate_links(
+			array(
+				'total'   => (int) $wp_query->max_num_pages,
+				'current' => max( 1, (int) get_query_var( 'paged' ) ),
+			)
+		);
+
+		return $html . '</div>';
+	}
+
+	/**
 	 * Keep auctions and items out of `/wp/v2/search`.
 	 *
 	 * One query covers every post type there, so a mixed search drops products
