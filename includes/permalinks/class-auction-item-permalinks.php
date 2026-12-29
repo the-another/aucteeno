@@ -234,6 +234,69 @@ class Auction_Item_Permalinks {
 	}
 
 	/**
+	 * Slugs a listing already read, by post ID, while it asks for their links.
+	 *
+	 * @var array<int, array{slug:string, auction_id:int|null, auction_slug:string}>
+	 */
+	private static $listed = array();
+
+	/**
+	 * Permalink of an auction or lot a listing has the slugs of.
+	 *
+	 * The listing knows the type and both slugs from its own query, so the
+	 * permalink filter need not build the product, and for a lot its auction,
+	 * to find them.
+	 *
+	 * @param int      $id           Post ID.
+	 * @param string   $slug         Its slug.
+	 * @param int|null $auction_id   Auction of a lot (0 if it has none), null when the post is an auction.
+	 * @param string   $auction_slug Slug of that auction, if it is published.
+	 * @return string
+	 */
+	public static function listed_permalink( int $id, string $slug, ?int $auction_id = null, string $auction_slug = '' ): string {
+		if ( '' !== $slug ) {
+			self::$listed[ $id ] = array(
+				'slug'         => $slug,
+				'auction_id'   => $auction_id,
+				'auction_slug' => $auction_slug,
+			);
+		}
+
+		$permalink = (string) get_permalink( $id );
+		unset( self::$listed[ $id ] );
+
+		return $permalink;
+	}
+
+	/**
+	 * The link from a listing's own slugs, or null to work it out as usual.
+	 *
+	 * @param WP_Post $post The post.
+	 * @return string|null
+	 */
+	private function from_listing( WP_Post $post ): ?string {
+		$listed = self::$listed[ $post->ID ] ?? null;
+		if ( null === $listed || $listed['slug'] !== $post->post_name ) {
+			return null;
+		}
+
+		if ( null === $listed['auction_id'] ) {
+			return $this->get_auction_permalink( $post );
+		}
+
+		// No published auction slug, or a parent that says otherwise.
+		if ( '' === $listed['auction_slug'] || ( $post->post_parent && (int) $post->post_parent !== $listed['auction_id'] ) ) {
+			return null;
+		}
+
+		return home_url(
+			user_trailingslashit(
+				self::get_auction_base() . '/' . $listed['auction_slug'] . '/' . self::get_item_base() . '/' . $post->post_name
+			)
+		);
+	}
+
+	/**
 	 * Filter product permalink to generate custom URLs for auction/item types.
 	 *
 	 * @param string  $permalink The current permalink.
@@ -244,6 +307,11 @@ class Auction_Item_Permalinks {
 		// Only handle products.
 		if ( 'product' !== $post->post_type ) {
 			return $permalink;
+		}
+
+		$listed = $this->from_listing( $post );
+		if ( null !== $listed ) {
+			return $listed;
 		}
 
 		// Get product to check type.
