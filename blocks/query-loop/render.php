@@ -462,6 +462,7 @@ if ( ! empty( $items ) ) {
 	<div <?php echo $wrapper_attributes; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 		<ul class="<?php echo esc_attr( $items_classes ); ?>">
 			<?php
+			$card_index = 0;
 			foreach ( $items as $item_data ) {
 				// Set item data in block context for inner blocks.
 				$item_context = array_merge(
@@ -482,13 +483,42 @@ if ( ! empty( $items ) ) {
 						}
 						$template_block_with_width['attrs']['cardWidthOverride'] = $card_width;
 
-						$template_block_instance = new WP_Block(
-							$template_block_with_width,
-							$item_context
-						);
+						/**
+						 * Supply a card's HTML instead of rendering its blocks.
+						 *
+						 * @since 1.20.0
+						 *
+						 * @param string|null $card_html  HTML to use, or null to render.
+						 * @param array       $item_data  Item data of the card.
+						 * @param array       $template   Parsed card block.
+						 * @param string      $query_type `auctions` or `items`.
+						 * @param int         $card_index Position in the list, from 0.
+						 */
+						$card_html = apply_filters( 'aucteeno_pre_render_card', null, $item_data, $template_block_with_width, $query_type, $card_index );
+
+						if ( ! is_string( $card_html ) ) {
+							$template_block_instance = new WP_Block(
+								$template_block_with_width,
+								$item_context
+							);
+							$card_html               = $template_block_instance->render();
+
+							/**
+							 * A card's blocks were rendered.
+							 *
+							 * @since 1.20.0
+							 *
+							 * @param string $card_html  Rendered HTML.
+							 * @param array  $item_data  Item data of the card.
+							 * @param array  $template   Parsed card block.
+							 * @param string $query_type `auctions` or `items`.
+							 * @param int    $card_index Position in the list, from 0.
+							 */
+							do_action( 'aucteeno_card_rendered', $card_html, $item_data, $template_block_with_width, $query_type, $card_index );
+						}
 						?>
 						<li class="aucteeno-query-loop__item">
-							<?php echo $template_block_instance->render(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+							<?php echo $card_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 						</li>
 						<?php
 					}
@@ -518,6 +548,8 @@ if ( ! empty( $items ) ) {
 					</li>
 					<?php
 				}
+
+				++$card_index;
 			}
 			?>
 		</ul>
