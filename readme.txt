@@ -4,7 +4,7 @@ Tags: auction, woocommerce, auction management, bidding, lots
 Requires at least: 6.9
 Tested up to: 6.9
 Requires PHP: 8.3
-Stable tag: 1.18.0
+Stable tag: 1.19.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -163,6 +163,10 @@ Yes, the plugin provides a full REST API at `/wp-json/aucteeno/v1/` for programm
 5. Plugin settings page
 
 == Changelog ==
+
+= 1.19.0 - 2026-12-29 =
+* Listing cards are built faster: links come from the slugs the listing already read
+* New actions for caches: `aucteeno_listing_queried` and `aucteeno_hps_row_deleting`
 
 = 1.18.0 - 2026-12-29 =
 * WordPress search runs again instead of redirecting to Search Auctions, and no longer lists auctions or lots
