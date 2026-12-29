@@ -102,6 +102,15 @@ class HPS_Sync_Auction {
 		global $wpdb;
 		$table_name = Database_Auctions::get_table_name();
 
+		/**
+		 * Fires while the auction's HPS row still exists, before it is removed.
+		 *
+		 * @since 1.19.0
+		 * @param int $object_kind Database_Term_Index::KIND_AUCTION.
+		 * @param int $product_id  Auction product ID.
+		 */
+		do_action( 'aucteeno_hps_row_deleting', Database_Term_Index::KIND_AUCTION, $product_id );
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$result = $wpdb->delete(
 			$table_name,
