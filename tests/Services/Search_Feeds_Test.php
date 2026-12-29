@@ -1,7 +1,7 @@
 <?php
 namespace The_Another\Plugin\Aucteeno\Tests\Services;
 
-use The_Another\Plugin\Aucteeno\Services\Core_Search_Redirect;
+use The_Another\Plugin\Aucteeno\Services\Search_Feeds;
 use The_Another\Plugin\Aucteeno\Hook_Manager;
 use The_Another\Plugin\Aucteeno\Container;
 use Brain\Monkey\Functions;
@@ -10,7 +10,7 @@ use Brain\Monkey;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 
-class Core_Search_Redirect_Test extends TestCase {
+class Search_Feeds_Test extends TestCase {
 	use MockeryPHPUnitIntegration;
 
 	protected function setUp(): void {
@@ -42,43 +42,42 @@ class Core_Search_Redirect_Test extends TestCase {
 		parent::tearDown();
 	}
 
-	private function service(): Core_Search_Redirect {
-		return new Core_Search_Redirect( \Mockery::mock( Hook_Manager::class ) );
+	private function service(): Search_Feeds {
+		return new Search_Feeds( \Mockery::mock( Hook_Manager::class ) );
 	}
 
-	public function test_search_feed_goes_to_the_search_page_feed(): void {
-		// `/search/disc+mower/feed/rss2/`: the path keeps the `+`.
-		$url = $this->service()->redirect_url( array( 's' => 'disc+mower', 'feed' => 'rss2' ) );
+	/**
+	 * @dataProvider search_feeds
+	 */
+	public function test_a_search_feed_is_dated_without_a_scan( array $query_vars ): void {
+		Filters\expectAdded( 'pre_get_lastpostmodified' )->once();
 
-		$this->assertSame( 'https://example.com/search-auctions/feed/?keyword=disc%20mower', $url );
+		$this->service()->date_search_feeds( (object) array( 'query_vars' => $query_vars ) );
 	}
 
-	public function test_query_string_search_keeps_a_literal_plus_and_the_page_number(): void {
-		$_GET['s'] = 'a+b';
-
-		$url = $this->service()->redirect_url( array( 's' => 'a+b', 'paged' => '3' ) );
-
-		$this->assertSame( 'https://example.com/search-auctions/?keyword=a%2Bb&paged=3', $url );
+	public static function search_feeds(): array {
+		return array(
+			'core search'     => array( array( 's' => 'drill', 'feed' => 'rss2' ) ),
+			'blank term'      => array( array( 's' => '', 'feed' => 'rss2' ) ),
+			'the search page' => array( array( 'pagename' => 'search-auctions', 'feed' => 'feed' ) ),
+		);
 	}
 
-	public function test_product_search_moves_too(): void {
-		$url = $this->service()->redirect_url( array( 's' => 'drill', 'post_type' => 'product' ) );
+	/**
+	 * @dataProvider other_requests
+	 */
+	public function test_other_requests_keep_their_date( array $query_vars ): void {
+		Filters\expectAdded( 'pre_get_lastpostmodified' )->never();
 
-		$this->assertSame( 'https://example.com/search-auctions/?keyword=drill', $url );
+		$this->service()->date_search_feeds( (object) array( 'query_vars' => $query_vars ) );
 	}
 
-	public function test_ordering_arguments_do_not_keep_core_search(): void {
-		$url = $this->service()->redirect_url( array( 's' => 'drill', 'orderby' => 'date', 'order' => 'asc', 'sentence' => '1' ) );
-
-		$this->assertSame( 'https://example.com/search-auctions/?keyword=drill', $url );
-	}
-
-	public function test_a_blank_term_moves_without_a_keyword(): void {
-		$_GET['s'] = '<b></b>';
-		Functions\when( 'wp_unslash' )->justReturn( '' );
-
-		$this->assertSame( 'https://example.com/search-auctions/', $this->service()->redirect_url( array( 's' => ' ' ) ) );
-		$this->assertSame( 'https://example.com/search-auctions/feed/', $this->service()->redirect_url( array( 's' => ' ', 'feed' => 'rss2' ) ) );
+	public static function other_requests(): array {
+		return array(
+			'a search page' => array( array( 's' => 'drill' ) ),
+			'the main feed' => array( array( 'feed' => 'rss2' ) ),
+			'a page feed'   => array( array( 'pagename' => 'about-us', 'feed' => 'feed' ) ),
+		);
 	}
 
 	public function test_only_the_search_page_feed_is_recognised(): void {
@@ -87,39 +86,6 @@ class Core_Search_Redirect_Test extends TestCase {
 		$this->assertTrue( $service->is_search_page_feed( array( 'pagename' => 'search-auctions', 'feed' => 'feed' ) ) );
 		$this->assertFalse( $service->is_search_page_feed( array( 'pagename' => 'search-auctions' ) ) );
 		$this->assertFalse( $service->is_search_page_feed( array( 'pagename' => 'about-us', 'feed' => 'feed' ) ) );
-	}
-
-	/**
-	 * @dataProvider kept_requests
-	 */
-	public function test_other_requests_are_left_alone( array $query_vars ): void {
-		$this->assertNull( $this->service()->redirect_url( $query_vars ) );
-	}
-
-	public static function kept_requests(): array {
-		return array(
-			'no search'         => array( array( 'pagename' => 'about-us' ) ),
-			'empty term'        => array( array( 's' => '' ) ),
-			'array term'        => array( array( 's' => array( 'x' ) ) ),
-			'on a page'         => array( array( 's' => 'x', 'pagename' => 'search-auctions' ) ),
-			'in a category'     => array( array( 's' => 'x', 'aucteeno-category' => 'tractors' ) ),
-			'other post type'   => array( array( 's' => 'x', 'post_type' => 'post' ) ),
-			'several types'     => array( array( 's' => 'x', 'post_type' => array( 'post', 'product' ) ) ),
-			'rest request'      => array( array( 's' => 'x', 'rest_route' => '/wp/v2/posts' ) ),
-		);
-	}
-
-	public function test_a_site_without_the_page_keeps_core_search(): void {
-		Functions\when( 'get_page_by_path' )->justReturn( null );
-
-		$this->assertNull( $this->service()->redirect_url( array( 's' => 'drill' ) ) );
-	}
-
-	public function test_an_empty_filtered_path_keeps_core_search(): void {
-		Filters\expectApplied( 'aucteeno_search_results_page' )->andReturn( '' );
-		Functions\expect( 'get_page_by_path' )->never();
-
-		$this->assertNull( $this->service()->redirect_url( array( 's' => 'drill' ) ) );
 	}
 
 	public function test_feed_lists_the_auctions_the_listing_query_returns(): void {

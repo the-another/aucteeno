@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+- WordPress core search (`?s=`, `/search/<term>/` and their feeds) runs again instead of redirecting to the Search Auctions page, and no longer searches auctions or items.
+- On a search page, an auctions or items Query Loop block shows what the search found instead of a lot listing.
+- For visitors who cannot edit products, the public product APIs (`/wc/store/v1/products`, its `collection-data`, `/wp/v2/product` and `/wp/v2/search`) no longer return auctions or items; searching them scanned the whole catalog.
+- Filter `aucteeno_search_excluded_product_types` changes which types are left out; an empty value turns both off.
+- Filter `aucteeno_search_results_page` now names only the page that gets the search feed; an empty value turns the feed off.
+
 ## 1.17.0
 
 ### Added

@@ -41,6 +41,24 @@ $gap             = $attributes['gap'] ?? '1.5rem';
 // Do not inherit page, location, user, auction, or search from the main query context.
 $has_product_ids = ! empty( $block->context['productIds'] ) && is_array( $block->context['productIds'] );
 
+// A WordPress search leaves auctions and items out, they have a search of their
+// own: where a template puts a listing of them, show what the search found. A
+// keyword on a term or store archive filters that archive's lots instead.
+if ( ! $has_product_ids && is_search() && ! is_singular() && ! is_tax() && ! get_query_var( 'store' ) ) {
+	$search_scope = Container::get_instance()->get( 'product_search_scope' );
+	if ( $search_scope->replaces_listing( $query_type ) ) {
+		// A list of IDs that came up empty prints nothing, not the results again.
+		if ( ! isset( $block->context['productIds'] ) ) {
+			printf(
+				'<div %s>%s</div>',
+				get_block_wrapper_attributes( array( 'class' => 'has-global-padding is-layout-constrained' ) ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by WordPress.
+				$search_scope->search_results_html() // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped in search_results_html().
+			);
+		}
+		return;
+	}
+}
+
 // Determine user ID from attribute or context (attribute takes priority).
 $user_id = 0;
 if ( ! empty( $attributes['userId'] ) ) {

@@ -111,6 +111,11 @@ class Query_Orderer {
 			return;
 		}
 
+		// A type the public product APIs leave out has nothing to order or count.
+		if ( in_array( $product_type, (array) $query->get( 'aucteeno_excluded_types' ), true ) ) {
+			return;
+		}
+
 		// Flag this query for custom ordering.
 		// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- Intentional query modification for custom product types.
 		$query->set( 'aucteeno_custom_order', true );

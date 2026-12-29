@@ -45,6 +45,7 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 		);
 		Functions\when( 'get_query_var' )->justReturn( '' );
 		Functions\when( 'is_singular' )->justReturn( false );
+		Functions\when( 'is_search' )->justReturn( false );
 		Functions\when( 'is_tax' )->justReturn( false );
 		Functions\when( 'remove_query_arg' )->returnArg( 2 );
 		Functions\when( 'add_query_arg' )->justReturn( '/search-items/?keyword=x&expired=1' );
@@ -119,6 +120,20 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 		ob_start();
 		include dirname( __DIR__, 2 ) . '/blocks/query-loop/render.php';
 		return ob_get_clean();
+	}
+
+	/**
+	 * A keyword on a taxonomy archive filters its lots; it is not a site search.
+	 */
+	public function test_a_keyword_on_an_archive_keeps_the_listing(): void {
+		Functions\when( 'is_search' )->justReturn( true );
+		Functions\when( 'is_tax' )->justReturn( true );
+		Functions\when( 'get_queried_object' )->justReturn( null );
+		$_GET = array( 's' => 'drill' );
+
+		$this->render_html();
+
+		$this->assertSame( 'drill', $this->args['search'] );
 	}
 
 	/**
