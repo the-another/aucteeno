@@ -123,6 +123,20 @@ class Query_Loop_Extra_Query_Test extends TestCase {
 	}
 
 	/**
+	 * A keyword on a taxonomy archive filters its lots; it is not a site search.
+	 */
+	public function test_a_keyword_on_an_archive_keeps_the_listing(): void {
+		Functions\when( 'is_search' )->justReturn( true );
+		Functions\when( 'is_tax' )->justReturn( true );
+		Functions\when( 'get_queried_object' )->justReturn( null );
+		$_GET = array( 's' => 'drill' );
+
+		$this->render_html();
+
+		$this->assertSame( 'drill', $this->args['search'] );
+	}
+
+	/**
 	 * A search with nothing live offers the expired listings.
 	 */
 	public function test_empty_search_offers_expired(): void {
