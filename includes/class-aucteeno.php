@@ -521,25 +521,25 @@ class Aucteeno {
 		);
 
 		$this->container->register(
-			'core_search_redirect',
+			'search_feeds',
 			function ( Container $c ) {
-				return new Services\Core_Search_Redirect( $c->get_hook_manager() );
+				return new Services\Search_Feeds( $c->get_hook_manager() );
 			},
 			true // Singleton.
 		);
 
 		$this->container->register(
-			'product_api_scope',
+			'product_search_scope',
 			function ( Container $c ) {
-				return new Services\Product_Api_Scope( $c->get_hook_manager() );
+				return new Services\Product_Search_Scope( $c->get_hook_manager() );
 			},
 			true // Singleton.
 		);
 
 		$this->container->get( 'search_count_provider' )->init();
 		$this->container->get( 'search_block_service' )->init();
-		$this->container->get( 'core_search_redirect' )->init();
-		$this->container->get( 'product_api_scope' )->init();
+		$this->container->get( 'search_feeds' )->init();
+		$this->container->get( 'product_search_scope' )->init();
 		$this->container->get( 'location_count_provider' )->init();
 	}
 

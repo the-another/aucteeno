@@ -8,9 +8,9 @@ use Brain\Monkey\Functions;
 use Mockery\Adapter\Phpunit\MockeryPHPUnitIntegration;
 use PHPUnit\Framework\TestCase;
 use The_Another\Plugin\Aucteeno\Hook_Manager;
-use The_Another\Plugin\Aucteeno\Services\Product_Api_Scope;
+use The_Another\Plugin\Aucteeno\Services\Product_Search_Scope;
 
-class Product_Api_Scope_Test extends TestCase {
+class Product_Search_Scope_Test extends TestCase {
 	use MockeryPHPUnitIntegration;
 
 	/** @var int[] Products that are neither auctions nor items. */
@@ -51,8 +51,8 @@ class Product_Api_Scope_Test extends TestCase {
 		parent::tearDown();
 	}
 
-	private function service(): Product_Api_Scope {
-		return new Product_Api_Scope( \Mockery::mock( Hook_Manager::class ) );
+	private function service(): Product_Search_Scope {
+		return new Product_Search_Scope( \Mockery::mock( Hook_Manager::class ) );
 	}
 
 	private function request( string $route, array $params = array() ): object {
@@ -159,7 +159,7 @@ class Product_Api_Scope_Test extends TestCase {
 	}
 
 	public function test_an_empty_filtered_type_list_turns_it_off(): void {
-		Filters\expectApplied( 'aucteeno_product_api_excluded_types' )->andReturn( array() );
+		Filters\expectApplied( 'aucteeno_search_excluded_product_types' )->andReturn( array() );
 
 		$this->assertArrayNotHasKey( 'post__in', $this->scoped( '/wc/store/v1/products', array( 'post_type' => 'product' ) ) );
 	}
@@ -247,6 +247,93 @@ class Product_Api_Scope_Test extends TestCase {
 		$query   = $this->query( array( 'post_type' => 'product' ) );
 
 		$service->mark_query( $query );
+
+		$this->assertSame( array( 'aucteeno-ext-auction', 'aucteeno-ext-item' ), $query->vars['aucteeno_excluded_types'] );
+	}
+
+
+	/** A front-end query, as `pre_get_posts` sees it. */
+	private function search_query( array $vars, bool $main = true, bool $search = true ): object {
+		return new class( $vars, $main, $search ) {
+			public function __construct( public array $vars, private bool $main, private bool $search ) {}
+			public function get( string $key ) {
+				return $this->vars[ $key ] ?? '';
+			}
+			public function set( string $key, $value ): void {
+				$this->vars[ $key ] = $value;
+			}
+			public function is_main_query(): bool {
+				return $this->main;
+			}
+			public function is_search(): bool {
+				return $this->search;
+			}
+			public function is_singular(): bool {
+				return false;
+			}
+		};
+	}
+
+	private function front_end(): void {
+		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post', 'page' => 'page', 'product' => 'product' ) );
+	}
+
+	public function test_a_product_search_page_lists_only_other_products(): void {
+		$this->front_end();
+		$this->regular = array( 7, 9 );
+		$query         = $this->search_query( array( 'post_type' => 'product' ) );
+
+		$this->service()->restrict_main_search( $query );
+
+		$this->assertSame( array( 7, 9 ), $query->vars['post__in'] );
+	}
+
+	/**
+	 * @dataProvider unnarrowed_types
+	 */
+	public function test_a_search_of_every_type_leaves_products_out( $post_type ): void {
+		$this->front_end();
+		$query = $this->search_query( array( 'post_type' => $post_type ) );
+
+		$this->service()->restrict_main_search( $query );
+
+		$this->assertSame( array( 'post', 'page' ), $query->vars['post_type'] );
+	}
+
+	public static function unnarrowed_types(): array {
+		return array( array( '' ), array( 'any' ), array( array( 'post', 'page', 'product' ) ) );
+	}
+
+	public function test_other_front_end_queries_are_left_alone(): void {
+		$this->front_end();
+		foreach ( array(
+			$this->search_query( array( 'post_type' => 'product' ), false ),
+			$this->search_query( array( 'post_type' => 'product' ), true, false ),
+			$this->search_query( array( 'post_type' => 'post' ) ),
+		) as $query ) {
+			$before = $query->vars;
+
+			$this->service()->restrict_main_search( $query );
+
+			$this->assertSame( $before, $query->vars );
+		}
+	}
+
+	public function test_an_admin_screen_search_is_left_alone(): void {
+		Functions\when( 'is_admin' )->justReturn( true );
+		$query = $this->search_query( array( 'post_type' => 'product' ) );
+
+		$this->service()->restrict_main_search( $query );
+
+		$this->assertSame( array( 'post_type' => 'product' ), $query->vars );
+	}
+
+	public function test_a_search_page_tells_the_orderer_which_types_are_left_out(): void {
+		$this->front_end();
+		$query = $this->search_query( array( 'post_type' => 'product' ) );
+
+		$this->service()->mark_main_search( $query );
 
 		$this->assertSame( array( 'aucteeno-ext-auction', 'aucteeno-ext-item' ), $query->vars['aucteeno_excluded_types'] );
 	}

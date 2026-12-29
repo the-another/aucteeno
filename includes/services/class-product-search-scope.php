@@ -1,12 +1,13 @@
 <?php
 /**
- * Product API Scope Class
+ * Product Search Scope Class
  *
- * Auctions and items are products, so the public product APIs search the whole
- * catalog, which on a large one takes many seconds and holds a database
- * connection throughout. For visitors this limits those APIs to the other
+ * Auctions and items are products, so WordPress search and the public product
+ * APIs search the whole catalog, which on a large one takes many seconds and
+ * holds a database connection throughout. This limits them to the other
  * products, picked by ID: a "not these types" condition would still make the
- * database check every row.
+ * database check every row. The APIs stay as they are for users who can edit
+ * products; auctions and items have a search of their own.
  *
  * @package Aucteeno
  * @since TBD
@@ -21,9 +22,9 @@ use The_Another\Plugin\Aucteeno\Product_Types\Product_Auction;
 use The_Another\Plugin\Aucteeno\Product_Types\Product_Item;
 
 /**
- * Class Product_Api_Scope
+ * Class Product_Search_Scope
  */
-class Product_Api_Scope {
+class Product_Search_Scope {
 
 	/**
 	 * Routes that list products through `WP_Query`. Single product routes look
@@ -93,6 +94,9 @@ class Product_Api_Scope {
 		$this->hook_manager->register_filter( 'rest_request_before_callbacks', array( $this, 'enter' ), 10, 3 );
 		$this->hook_manager->register_filter( 'rest_request_after_callbacks', array( $this, 'leave' ), 10, 3 );
 		$this->hook_manager->register_filter( 'rest_post_search_query', array( $this, 'restrict_search' ) );
+		// Marked before the query orderer (20) runs, restricted after it.
+		$this->hook_manager->register_action( 'pre_get_posts', array( $this, 'mark_main_search' ), 10 );
+		$this->hook_manager->register_action( 'pre_get_posts', array( $this, 'restrict_main_search' ), 999 );
 	}
 
 	/**
@@ -184,6 +188,62 @@ class Product_Api_Scope {
 
 		// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- Only while a product API request is answered.
 		$query->set( 'post__in', $this->narrow( $ids, $query->get( 'post__in' ), $query->get( 'post__not_in' ) ) );
+	}
+
+	/**
+	 * Tell a front-end search which types are left out.
+	 *
+	 * @param \WP_Query $query Query about to run.
+	 * @return void
+	 */
+	public function mark_main_search( $query ): void {
+		if ( $this->is_front_search( $query ) ) {
+			// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- is_front_search() checks is_main_query().
+			$query->set( 'aucteeno_excluded_types', $this->excluded_types() );
+		}
+	}
+
+	/**
+	 * Keep auctions and items out of WordPress search.
+	 *
+	 * A product search is narrowed to the allowed IDs; a search over several
+	 * post types drops products altogether, as one query covers them all.
+	 *
+	 * @param \WP_Query $query Query about to run.
+	 * @return void
+	 */
+	public function restrict_main_search( $query ): void {
+		if ( ! $this->is_front_search( $query ) ) {
+			return;
+		}
+
+		$types = array_values( array_filter( (array) $query->get( 'post_type' ) ) );
+		if ( array( 'product' ) === $types ) {
+			// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- is_front_search() checks is_main_query().
+			$query->set( 'post__in', $this->narrow( $this->allowed_ids(), $query->get( 'post__in' ), $query->get( 'post__not_in' ) ) );
+			$this->ids = null;
+
+			return;
+		}
+
+		// What `WP_Query` searches when no type is named.
+		if ( ! $types || array( 'any' ) === $types ) {
+			$types = array_values( get_post_types( array( 'exclude_from_search' => false ) ) );
+		}
+		if ( in_array( 'product', $types, true ) ) {
+			// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- is_front_search() checks is_main_query().
+			$query->set( 'post_type', array_values( array_diff( $types, array( 'product' ) ) ) );
+		}
+	}
+
+	/**
+	 * Whether this is the search a visitor's page is built from.
+	 *
+	 * @param \WP_Query $query Query about to run.
+	 * @return bool
+	 */
+	private function is_front_search( $query ): bool {
+		return ! is_admin() && $query->is_main_query() && $query->is_search() && ! $query->is_singular() && $this->excluded_types();
 	}
 
 	/**
@@ -286,14 +346,14 @@ class Product_Api_Scope {
 	 */
 	private function excluded_types(): array {
 		/**
-		 * Filters the product types kept out of the public product APIs. Empty
-		 * keeps every product.
+		 * Filters the product types kept out of WordPress search and the public
+		 * product APIs. Empty keeps every product.
 		 *
 		 * @since TBD
 		 * @param string[] $types Product type slugs.
 		 */
 		return (array) apply_filters(
-			'aucteeno_product_api_excluded_types',
+			'aucteeno_search_excluded_product_types',
 			array( Product_Auction::PRODUCT_TYPE, Product_Item::PRODUCT_TYPE )
 		);
 	}

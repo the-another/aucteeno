@@ -1,11 +1,9 @@
 <?php
 /**
- * Core Search Redirect Class
+ * Search Feeds Class
  *
- * WordPress core search scans every post's title, excerpt and content, which on a
- * large catalog takes many seconds and holds a database connection throughout.
- * This sends those requests to the Search Auctions page before the query runs,
- * and gives that page an RSS feed of its own.
+ * Gives the search page an RSS feed of its own, and keeps search feeds from
+ * scanning every post for the date of the last change.
  *
  * @package Aucteeno
  * @since TBD
@@ -20,9 +18,9 @@ use The_Another\Plugin\Aucteeno\Hook_Manager;
 use The_Another\Plugin\Aucteeno\REST_API\REST_Controller;
 
 /**
- * Class Core_Search_Redirect
+ * Class Search_Feeds
  */
-class Core_Search_Redirect {
+class Search_Feeds {
 
 	/**
 	 * Number of auctions in the feed.
@@ -37,14 +35,6 @@ class Core_Search_Redirect {
 	 * @var int
 	 */
 	private const MAX_KEYWORD_LENGTH = 200;
-
-	/**
-	 * Query vars a plain search may carry. The last five only order or shape the
-	 * results, so they do not make core's query any cheaper.
-	 *
-	 * @var string[]
-	 */
-	private const SEARCH_VARS = array( 's', 'feed', 'paged', 'post_type', 'withcomments', 'withoutcomments', 'orderby', 'order', 'sentence', 'exact' );
 
 	/**
 	 * Hook manager instance.
@@ -68,38 +58,28 @@ class Core_Search_Redirect {
 	 * @return void
 	 */
 	public function init(): void {
-		// `parse_request` is the last step before the main query runs.
-		$this->hook_manager->register_action( 'parse_request', array( $this, 'redirect_core_search' ) );
+		$this->hook_manager->register_action( 'parse_request', array( $this, 'date_search_feeds' ) );
 		$this->hook_manager->register_action( 'template_redirect', array( $this, 'serve_feed' ) );
 		$this->hook_manager->register_action( 'wp_head', array( $this, 'print_feed_link' ) );
 	}
 
 	/**
-	 * Redirect a core search to the search page.
+	 * Date a search feed with the current time.
+	 *
+	 * WordPress dates a feed by scanning every post for the last change.
 	 *
 	 * @param \WP $wp Parsed request.
 	 * @return void
 	 */
-	public function redirect_core_search( $wp ): void {
-		$method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : 'GET';
-		// A redirect would drop a POST body, and `wc-ajax` is an endpoint of its own.
-		if ( is_admin() || ! in_array( $method, array( 'GET', 'HEAD' ), true ) || isset( $_GET['wc-ajax'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	public function date_search_feeds( $wp ): void {
+		$query_vars = (array) $wp->query_vars;
+		if ( empty( $query_vars['feed'] ) ) {
 			return;
 		}
 
-		if ( $this->is_search_page_feed( (array) $wp->query_vars ) ) {
-			// Core dates a page feed by scanning every post for the last change.
+		if ( isset( $query_vars['s'] ) || $this->is_search_page_feed( $query_vars ) ) {
 			add_filter( 'pre_get_lastpostmodified', array( $this, 'now' ) );
-			return;
 		}
-
-		$url = $this->redirect_url( (array) $wp->query_vars );
-		if ( null === $url ) {
-			return;
-		}
-
-		wp_safe_redirect( $url, 301 );
-		exit;
 	}
 
 	/**
@@ -119,52 +99,6 @@ class Core_Search_Redirect {
 	 */
 	public function is_search_page_feed( array $query_vars ): bool {
 		return ! empty( $query_vars['feed'] ) && ( $query_vars['pagename'] ?? '' ) === $this->page_path();
-	}
-
-	/**
-	 * Where a request should go, or null to leave it alone.
-	 *
-	 * Only a plain search moves: one narrowed to a page, a term, another post
-	 * type and so on is a different request.
-	 *
-	 * @param array $query_vars Parsed query vars.
-	 * @return string|null
-	 */
-	public function redirect_url( array $query_vars ): ?string {
-		$term = $query_vars['s'] ?? '';
-		if ( ! is_string( $term ) || '' === $term ) {
-			return null;
-		}
-
-		$others = array_diff_key( array_filter( $query_vars ), array_flip( self::SEARCH_VARS ) );
-		if ( $others || ! in_array( $query_vars['post_type'] ?? '', array( '', 'any', 'product' ), true ) ) {
-			return null;
-		}
-
-		$term = wp_unslash( $term );
-		// As WP_Query does for a term that came from the path, not from `?s=`.
-		if ( empty( $_GET['s'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			$term = urldecode( $term );
-		}
-		// A blank term still runs core's query, so it moves too.
-		$keyword = $this->clean_keyword( $term );
-		$page_id = $this->page_id();
-		if ( ! $page_id ) {
-			return null;
-		}
-
-		if ( ! empty( $query_vars['feed'] ) ) {
-			return $this->feed_url( $page_id, $keyword );
-		}
-
-		$args = '' === $keyword ? array() : array( 'keyword' => rawurlencode( $keyword ) );
-		if ( (int) ( $query_vars['paged'] ?? 0 ) > 1 ) {
-			$args['paged'] = (int) $query_vars['paged'];
-		}
-
-		$permalink = (string) get_permalink( $page_id );
-
-		return $args ? add_query_arg( $args, $permalink ) : $permalink;
 	}
 
 	/**
@@ -292,13 +226,13 @@ class Core_Search_Redirect {
 	}
 
 	/**
-	 * Path of the page that replaces core search.
+	 * Path of the search page.
 	 *
 	 * @return string
 	 */
 	private function page_path(): string {
 		/**
-		 * Filters the path of the page that replaces core search. Empty keeps core search.
+		 * Filters the path of the search page that gets the feed. Empty turns it off.
 		 *
 		 * @since TBD
 		 * @param string $path Page path.
@@ -307,7 +241,7 @@ class Core_Search_Redirect {
 	}
 
 	/**
-	 * The published page that replaces core search.
+	 * The published search page.
 	 *
 	 * @return int 0 when the site has none.
 	 */
