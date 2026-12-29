@@ -271,11 +271,16 @@ class Product_Search_Scope_Test extends TestCase {
 			public function is_singular(): bool {
 				return false;
 			}
+			public bool $product_taxonomy = false;
+			public function is_tax( $taxonomies = '' ): bool {
+				return $this->product_taxonomy;
+			}
 		};
 	}
 
 	private function front_end(): void {
 		Functions\when( 'is_admin' )->justReturn( false );
+		Functions\when( 'get_object_taxonomies' )->justReturn( array( 'product_cat' ) );
 		Functions\when( 'get_post_types' )->justReturn( array( 'post' => 'post', 'page' => 'page', 'product' => 'product' ) );
 	}
 
@@ -336,6 +341,29 @@ class Product_Search_Scope_Test extends TestCase {
 		$this->service()->mark_main_search( $query );
 
 		$this->assertSame( array( 'aucteeno-ext-auction', 'aucteeno-ext-item' ), $query->vars['aucteeno_excluded_types'] );
+	}
+
+
+	/** `?post_type[]=product&post_type[]=product` keeps both, and an empty list would let a taxonomy bring products back. */
+	public function test_a_repeated_product_type_is_narrowed_too(): void {
+		$this->front_end();
+		$this->regular = array( 7 );
+		$query         = $this->search_query( array( 'post_type' => array( 'product', 'product' ) ) );
+
+		$this->service()->restrict_main_search( $query );
+
+		$this->assertSame( array( 7 ), $query->vars['post__in'] );
+	}
+
+	public function test_a_search_inside_a_product_category_finds_other_products(): void {
+		$this->front_end();
+		$this->regular           = array( 7 );
+		$query                   = $this->search_query( array( 'post_type' => '' ) );
+		$query->product_taxonomy = true;
+
+		$this->service()->restrict_main_search( $query );
+
+		$this->assertSame( array( 7 ), $query->vars['post__in'] );
 	}
 
 }

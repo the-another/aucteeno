@@ -217,7 +217,12 @@ class Product_Search_Scope {
 			return;
 		}
 
-		$types = array_values( array_filter( (array) $query->get( 'post_type' ) ) );
+		// The request may name a type twice.
+		$types = array_values( array_unique( array_filter( (array) $query->get( 'post_type' ) ) ) );
+		// A product category and the like search products when no type is named.
+		if ( ! $types && $query->is_tax( get_object_taxonomies( 'product' ) ) ) {
+			$types = array( 'product' );
+		}
 		if ( array( 'product' ) === $types ) {
 			// phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- is_front_search() checks is_main_query().
 			$query->set( 'post__in', $this->narrow( $this->allowed_ids(), $query->get( 'post__in' ), $query->get( 'post__not_in' ) ) );
